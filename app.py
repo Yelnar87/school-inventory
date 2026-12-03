@@ -15,11 +15,11 @@ st.markdown("Данные загружаются и объединяются и�
 
 # Вставьте сюда CSV-ссылки всех 5 таблиц/листов (по одной на каждую школу)
 SCHOOL_CSV_URLS = [
-    "https://docs.google.com/spreadsheets/d/e/ШКОЛА_1_ID/pub?gid=0&single=true&output=csv",
-    "https://docs.google.com/spreadsheets/d/e/ШКОЛА_2_ID/pub?gid=0&single=true&output=csv",
-    "https://docs.google.com/spreadsheets/d/e/ШКОЛА_3_ID/pub?gid=0&single=true&output=csv",
-    "https://docs.google.com/spreadsheets/d/e/ШКОЛА_4_ID/pub?gid=0&single=true&output=csv",
-    "https://docs.google.com/spreadsheets/d/e/ШКОЛА_5_ID/pub?gid=0&single=true&output=csv",
+    "https://docs.google.com/spreadsheets/d/e/2PACX-1vR2nE_fxZPQFUOD35nafGfvuEMLjwLz2hxPJ_f4xLecJ_LDKT-J6KZkQRpBcyePmjVKN5yh8g7e_5lP/pub?gid=0&single=true&output=csv",
+    "https://docs.google.com/spreadsheets/d/e/2PACX-1vR2nE_fxZPQFUOD35nafGfvuEMLjwLz2hxPJ_f4xLecJ_LDKT-J6KZkQRpBcyePmjVKN5yh8g7e_5lP/pub?gid=1265193918&single=true&output=csv",
+    "https://docs.google.com/spreadsheets/d/e/2PACX-1vR2nE_fxZPQFUOD35nafGfvuEMLjwLz2hxPJ_f4xLecJ_LDKT-J6KZkQRpBcyePmjVKN5yh8g7e_5lP/pub?gid=1376592434&single=true&output=csv",
+    "https://docs.google.com/spreadsheets/d/e/2PACX-1vR2nE_fxZPQFUOD35nafGfvuEMLjwLz2hxPJ_f4xLecJ_LDKT-J6KZkQRpBcyePmjVKN5yh8g7e_5lP/pub?gid=981654092&single=true&output=csv",
+    "https://docs.google.com/spreadsheets/d/e/2PACX-1vR2nE_fxZPQFUOD35nafGfvuEMLjwLz2hxPJ_f4xLecJ_LDKT-J6KZkQRpBcyePmjVKN5yh8g7e_5lP/pub?gid=559461962&single=true&output=csv",
 ]
 
 COLUMN_MAPPING = {
