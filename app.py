@@ -11,7 +11,7 @@ st.set_page_config(
 )
 
 st.title("🏫 Дэшборд учета оборудования по 5 школам")
-st.markdown("Данные загружаются и объединяются из 5 таблиц Google Sheets в формате CSV.")
+st.markdown("Сверху — показатели по каждой школе отдельно, ниже — общая статистика и реестр.")
 
 # Вставьте сюда CSV-ссылки всех 5 таблиц/листов (по одной на каждую школу)
 SCHOOL_CSV_URLS = [
@@ -86,7 +86,6 @@ def normalize_sheet_df(raw_df: pd.DataFrame, source_index: int) -> pd.DataFrame:
         if col not in df.columns:
             df[col] = ""
 
-    # Если наименование школы в строках не заполнено, подставим номер таблицы
     df["school_name"] = df["school_name"].apply(
         lambda v: str(v).strip() if str(v).strip() else f"Школа {source_index}"
     )
@@ -98,40 +97,35 @@ def normalize_sheet_df(raw_df: pd.DataFrame, source_index: int) -> pd.DataFrame:
 
 
 @st.cache_data(ttl=15)
-def load_five_schools(urls: list[str]) -> tuple[pd.DataFrame, list[str]]:
+def load_five_schools(urls: list[str]) -> pd.DataFrame:
     frames = []
-    loaded_sources = []
-
     for idx, url in enumerate(urls, start=1):
         clean_url = (url or "").strip()
-        if not clean_url or "ШКОЛА_" in clean_url and "_ID" in clean_url:
+        if not clean_url or ("ШКОЛА_" in clean_url and "_ID" in clean_url):
             continue
         try:
             raw = pd.read_csv(clean_url, dtype=str)
             norm = normalize_sheet_df(raw, idx)
             if not norm.empty:
                 frames.append(norm)
-                loaded_sources.append(f"Таблица {idx}")
-        except Exception as exc:
-            loaded_sources.append(f"Таблица {idx} (ошибка: {exc})")
+        except Exception:
+            continue
 
     if not frames:
-        return pd.DataFrame(columns=REQUIRED_COLS), loaded_sources
+        return pd.DataFrame(columns=REQUIRED_COLS)
 
-    combined = pd.concat(frames, ignore_index=True)
-    return combined, loaded_sources
+    return pd.concat(frames, ignore_index=True)
 
 
-df, loaded_sources = load_five_schools(SCHOOL_CSV_URLS)
+df = load_five_schools(SCHOOL_CSV_URLS)
 
 if df.empty:
     st.warning(
-        "Данные по 5 школам еще не загружены. "
-        "Добавьте ссылки на CSV в список `SCHOOL_CSV_URLS` в файле `app.py` и убедитесь, "
-        "что таблицы опубликованы в формате CSV."
+        "Данные по школам еще не загружены. "
+        "Проверьте ссылки в `SCHOOL_CSV_URLS` и публикацию листов в формате CSV."
     )
 else:
-    # Фильтры на боковой панели
+    # Боковая панель фильтров
     st.sidebar.header("Фильтры")
 
     regions = sorted([x for x in df["region"].unique() if str(x).strip()])
@@ -178,63 +172,78 @@ else:
     if selected_years:
         filtered_df = filtered_df[filtered_df["year_of_purchase"].isin(selected_years)]
 
-    # Сведения об организациях и совокупный контингент
-    unique_schools_df = filtered_df.copy()
-    unique_schools_df["_contingent_num"] = pd.to_numeric(
-        unique_schools_df["student_count"].astype(str).str.replace(" ", "", regex=False),
-        errors="coerce",
-    ).fillna(0)
+    # ==========================================
+    # БЛОК 1 (СВЕРХУ): КАЖДАЯ ШКОЛА ОТДЕЛЬНО
+    # ==========================================
+    st.header("Данные по каждой школе")
 
-    school_contingent_df = (
-        unique_schools_df.groupby(["school_id", "school_name", "ownership_type"], dropna=False)[
-            "_contingent_num"
-        ]
-        .max()
-        .reset_index()
+    grouped_schools = list(
+        filtered_df.groupby(["school_id", "school_name"], sort=False, dropna=False)
     )
-    contingent_total = int(school_contingent_df["_contingent_num"].sum())
-    active_schools_count = len(school_contingent_df)
 
-    school_names = [s.strip() for s in filtered_df["school_name"].unique() if str(s).strip()]
-    ownership_list = [
-        s.strip() for s in filtered_df["ownership_type"].unique() if str(s).strip()
-    ]
+    contingent_sum_all = 0
 
-    info_col1, info_col2, info_col3 = st.columns([2, 2, 1])
-    with info_col1:
-        st.info(
-            f"**Школ в выборке:** {active_schools_count}\n\n"
-            f"**Список школ:** {', '.join(school_names) if school_names else 'Не указано'}"
-        )
-    with info_col2:
-        st.info(
-            f"**Формы собственности:** {', '.join(ownership_list) if ownership_list else 'Не указано'}\n\n"
-            f"**Подключено источников:** {', '.join(loaded_sources) if loaded_sources else '—'}"
-        )
-    with info_col3:
-        st.metric("Контингент учащихся", f"{contingent_total} чел.")
+    for (s_id, s_name), s_df in grouped_schools:
+        s_region = next((x.strip() for x in s_df["region"] if str(x).strip()), "—")
+        s_district = next((x.strip() for x in s_df["district"] if str(x).strip()), "—")
+        s_settlement = next((x.strip() for x in s_df["settlement"] if str(x).strip()), "—")
+        s_ownership = next((x.strip() for x in s_df["ownership_type"] if str(x).strip()), "—")
 
-    # Показатели технического состояния по всем выбранным школам
-    total = len(filtered_df)
-    status_series = filtered_df["status"].str.lower()
-    healthy = int(status_series.str.contains("исправ", na=False).sum())
-    repair = int(status_series.str.contains("рем", na=False).sum())
-    writeoff = int(status_series.str.contains("спис", na=False).sum())
-    k_isp = (healthy / total * 100) if total > 0 else 0.0
+        s_contingent_num = pd.to_numeric(
+            s_df["student_count"].astype(str).str.replace(" ", "", regex=False),
+            errors="coerce",
+        ).dropna()
+        s_contingent = int(s_contingent_num.max()) if not s_contingent_num.empty else 0
+        contingent_sum_all += s_contingent
 
-    col1, col2, col3, col4, col5 = st.columns(5)
-    col1.metric("Всего единиц", total)
-    col2.metric("Исправно", healthy)
-    col3.metric("Требуют ремонта", repair)
-    col4.metric("Подлежат списанию", writeoff)
-    col5.metric("Коэф. исправности", f"{k_isp:.1f}%")
+        s_total = len(s_df)
+        s_status = s_df["status"].str.lower()
+        s_healthy = int(s_status.str.contains("исправ", na=False).sum())
+        s_repair = int(s_status.str.contains("рем", na=False).sum())
+        s_writeoff = int(s_status.str.contains("спис", na=False).sum())
+        s_k_isp = (s_healthy / s_total * 100) if s_total > 0 else 0.0
+
+        with st.container(border=True):
+            st.subheader(f"{s_name} (ID: {s_id or '—'})")
+            st.caption(
+                f"Область: {s_region} | Район: {s_district} | Населенный пункт: {s_settlement} | "
+                f"Форма собственности: {s_ownership}"
+            )
+            m1, m2, m3, m4, m5, m6 = st.columns(6)
+            m1.metric("Контингент", f"{s_contingent} чел.")
+            m2.metric("Всего техники", s_total)
+            m3.metric("Исправно", s_healthy)
+            m4.metric("Ремонт", s_repair)
+            m5.metric("Списание", s_writeoff)
+            m6.metric("Коэф. исправности", f"{s_k_isp:.1f}%")
 
     st.divider()
 
-    # Графики по 5 школам
+    # ==========================================
+    # БЛОК 2 (ВНИЗУ): ОБЩАЯ СТАТИСТИКА И РЕЕСТР
+    # ==========================================
+    st.header("Общая статистика по всем школам")
+
+    total_all = len(filtered_df)
+    status_all = filtered_df["status"].str.lower()
+    healthy_all = int(status_all.str.contains("исправ", na=False).sum())
+    repair_all = int(status_all.str.contains("рем", na=False).sum())
+    writeoff_all = int(status_all.str.contains("спис", na=False).sum())
+    k_isp_all = (healthy_all / total_all * 100) if total_all > 0 else 0.0
+
+    o1, o2, o3, o4, o5, o6 = st.columns(6)
+    o1.metric("Школ в отчете", len(grouped_schools))
+    o2.metric("Общий контингент", f"{contingent_sum_all} чел.")
+    o3.metric("Всего единиц", total_all)
+    o4.metric("Исправно", healthy_all)
+    o5.metric("Требуют ремонта", repair_all)
+    o6.metric("Общий коэф. исправности", f"{k_isp_all:.1f}%")
+
+    st.caption(f"Подлежит списанию всего: {writeoff_all} ед.")
+
     col_g1, col_g2 = st.columns(2)
     with col_g1:
-        st.subheader("Количество техники по школам")
+        st.subheader("Всего техники по школам")
         if not filtered_df.empty and filtered_df["school_name"].str.strip().any():
             school_counts = filtered_df["school_name"].value_counts().reset_index()
             school_counts.columns = ["school_name", "count"]
@@ -242,7 +251,7 @@ else:
                 school_counts,
                 x="school_name",
                 y="count",
-                labels={"school_name": "Школа", "count": "Количество единиц"},
+                labels={"school_name": "Школа", "count": "Количество"},
                 template="plotly_white",
             )
             st.plotly_chart(fig_schools, use_container_width=True)
@@ -265,35 +274,6 @@ else:
         else:
             st.info("Нет данных по категориям.")
 
-    st.divider()
-
-    # Сводка по каждой школе
-    st.subheader("Сводка по школам")
-    summary_rows = []
-    for _, s_row in school_contingent_df.iterrows():
-        s_name = s_row["school_name"]
-        s_df = filtered_df[filtered_df["school_name"] == s_name]
-        s_total = len(s_df)
-        s_healthy = int(s_df["status"].str.lower().str.contains("исправ", na=False).sum())
-        s_k_isp = (s_healthy / s_total * 100) if s_total > 0 else 0.0
-        summary_rows.append(
-            {
-                "ID школы": s_row["school_id"],
-                "Наименование школы": s_name,
-                "Форма собственности": s_row["ownership_type"],
-                "Контингент учащихся": int(s_row["_contingent_num"]),
-                "Всего техники": s_total,
-                "Исправно": s_healthy,
-                "Коэф. исправности (%)": round(s_k_isp, 1),
-            }
-        )
-
-    if summary_rows:
-        st.dataframe(pd.DataFrame(summary_rows), use_container_width=True, hide_index=True)
-
-    st.divider()
-
-    # Общий реестр без наименования оборудования (name)
     display_columns = [
         "school_id",
         "region",
@@ -323,7 +303,7 @@ else:
         "year_of_purchase": "Год приобретения",
     }
 
-    st.subheader("Общий реестр оборудования (5 школ)")
+    st.subheader("Общий реестр оборудования")
     st.dataframe(
         filtered_df[display_columns].rename(columns=column_labels),
         use_container_width=True,
