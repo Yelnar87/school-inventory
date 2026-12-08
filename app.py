@@ -43,14 +43,9 @@ COLUMN_MAPPING = {
     "student_count": "student_count",
     "категория": "category",
     "category": "category",
-    "инвентарный номер": "inv_number",
-    "инв. номер": "inv_number",
-    "inv_number": "inv_number",
     "статус": "status",
     "состояние": "status",
     "status": "status",
-    "кабинет": "room",
-    "room": "room",
     "год приобретения": "year_of_purchase",
     "год приобретение": "year_of_purchase",
     "год": "year_of_purchase",
@@ -66,9 +61,7 @@ REQUIRED_COLS = [
     "school_name",
     "student_count",
     "category",
-    "inv_number",
     "status",
-    "room",
     "year_of_purchase",
 ]
 
@@ -78,7 +71,18 @@ def normalize_sheet_df(raw_df: pd.DataFrame, source_index: int) -> pd.DataFrame:
     df.columns = [str(col).strip().lower() for col in df.columns]
     df = df.rename(columns=COLUMN_MAPPING)
     df = df.drop(
-        columns=["name", "наименование", "модель", "responsible", "ответственный"],
+        columns=[
+            "room",
+            "кабинет",
+            "inv_number",
+            "инвентарный номер",
+            "инв. номер",
+            "name",
+            "наименование",
+            "модель",
+            "responsible",
+            "ответственный",
+        ],
         errors="ignore",
     )
 
@@ -91,7 +95,9 @@ def normalize_sheet_df(raw_df: pd.DataFrame, source_index: int) -> pd.DataFrame:
     )
 
     df = df[
-        (df["category"].str.strip() != "") | (df["inv_number"].str.strip() != "")
+        (df["category"].str.strip() != "")
+        | (df["status"].str.strip() != "")
+        | (df["year_of_purchase"].str.strip() != "")
     ].copy()
     return df
 
@@ -283,9 +289,7 @@ else:
         "school_name",
         "student_count",
         "category",
-        "inv_number",
         "status",
-        "room",
         "year_of_purchase",
     ]
     column_labels = {
@@ -297,9 +301,7 @@ else:
         "school_name": "Наименование школы",
         "student_count": "Контингент учащихся",
         "category": "Категория",
-        "inv_number": "Инвентарный номер",
         "status": "Статус",
-        "room": "Кабинет",
         "year_of_purchase": "Год приобретения",
     }
 
