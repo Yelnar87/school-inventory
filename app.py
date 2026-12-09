@@ -65,6 +65,51 @@ REQUIRED_COLS = [
     "year_of_purchase",
 ]
 
+COMPUTER_KEYWORDS = ("компьютер", "пк", "ноутбук", "нетбук", "планшет")
+INTERACTIVE_KEYWORDS = ("интерактивн", "панел", "доск", "проектор")
+
+
+def is_computer_equipment(category: str) -> bool:
+    val = str(category).strip().lower()
+    return any(k in val for k in COMPUTER_KEYWORDS)
+
+
+def is_interactive_equipment(category: str) -> bool:
+    val = str(category).strip().lower()
+    return any(k in val for k in INTERACTIVE_KEYWORDS)
+
+
+def calc_group_metrics(sub_df: pd.DataFrame, contingent: int) -> dict:
+    total = len(sub_df)
+    status_series = sub_df["status"].str.lower()
+    healthy = int(status_series.str.contains("исправ", na=False).sum())
+    repair = int(status_series.str.contains("рем", na=False).sum())
+    writeoff = int(status_series.str.contains("спис", na=False).sum())
+    k_isp = (healthy / total * 100) if total > 0 else 0.0
+
+    comp_mask = sub_df["category"].apply(is_computer_equipment)
+    inter_mask = sub_df["category"].apply(is_interactive_equipment)
+
+    comp_total = int(comp_mask.sum())
+    inter_total = int(inter_mask.sum())
+    healthy_comp = int((comp_mask & status_series.str.contains("исправ", na=False)).sum())
+
+    students_per_healthy_comp = (
+        round(contingent / healthy_comp, 1) if healthy_comp > 0 else None
+    )
+
+    return {
+        "total": total,
+        "healthy": healthy,
+        "repair": repair,
+        "writeoff": writeoff,
+        "k_isp": k_isp,
+        "comp_total": comp_total,
+        "inter_total": inter_total,
+        "healthy_comp": healthy_comp,
+        "students_per_healthy_comp": students_per_healthy_comp,
+    }
+
 
 def normalize_sheet_df(raw_df: pd.DataFrame, source_index: int) -> pd.DataFrame:
     df = raw_df.copy().fillna("")
@@ -188,6 +233,7 @@ else:
     )
 
     contingent_sum_all = 0
+    healthy_comp_sum_all = 0
 
     for (s_id, s_name), s_df in grouped_schools:
         s_region = next((x.strip() for x in s_df["region"] if str(x).strip()), "—")
@@ -202,12 +248,14 @@ else:
         s_contingent = int(s_contingent_num.max()) if not s_contingent_num.empty else 0
         contingent_sum_all += s_contingent
 
-        s_total = len(s_df)
-        s_status = s_df["status"].str.lower()
-        s_healthy = int(s_status.str.contains("исправ", na=False).sum())
-        s_repair = int(s_status.str.contains("рем", na=False).sum())
-        s_writeoff = int(s_status.str.contains("спис", na=False).sum())
-        s_k_isp = (s_healthy / s_total * 100) if s_total > 0 else 0.0
+        m = calc_group_metrics(s_df, s_contingent)
+        healthy_comp_sum_all += m["healthy_comp"]
+
+        ratio_str = (
+            f"{m['students_per_healthy_comp']} уч."
+            if m["students_per_healthy_comp"] is not None
+            else "—"
+        )
 
         with st.container(border=True):
             st.subheader(f"{s_name} (ID: {s_id or '—'})")
@@ -215,13 +263,18 @@ else:
                 f"Область: {s_region} | Район: {s_district} | Населенный пункт: {s_settlement} | "
                 f"Форма собственности: {s_ownership}"
             )
-            m1, m2, m3, m4, m5, m6 = st.columns(6)
-            m1.metric("Контингент", f"{s_contingent} чел.")
-            m2.metric("Всего техники", s_total)
-            m3.metric("Исправно", s_healthy)
-            m4.metric("Ремонт", s_repair)
-            m5.metric("Списание", s_writeoff)
-            m6.metric("Коэф. исправности", f"{s_k_isp:.1f}%")
+            r1_1, r1_2, r1_3, r1_4 = st.columns(4)
+            r1_1.metric("Контингент учащихся", f"{s_contingent} чел.")
+            r1_2.metric("Компьютерное оборудование", m["comp_total"])
+            r1_3.metric("Интерактивное оборудование", m["inter_total"])
+            r1_4.metric("Уч. на 1 исправный ПК/ноут./планшет", ratio_str)
+
+            r2_1, r2_2, r2_3, r2_4, r2_5 = st.columns(5)
+            r2_1.metric("Всего единиц", m["total"])
+            r2_2.metric("Исправно", m["healthy"])
+            r2_3.metric("Ремонт", m["repair"])
+            r2_4.metric("Списание", m["writeoff"])
+            r2_5.metric("Коэф. исправности", f"{m['k_isp']:.1f}%")
 
     st.divider()
 
@@ -230,39 +283,59 @@ else:
     # ==========================================
     st.header("Общая статистика по всем школам")
 
-    total_all = len(filtered_df)
-    status_all = filtered_df["status"].str.lower()
-    healthy_all = int(status_all.str.contains("исправ", na=False).sum())
-    repair_all = int(status_all.str.contains("рем", na=False).sum())
-    writeoff_all = int(status_all.str.contains("спис", na=False).sum())
-    k_isp_all = (healthy_all / total_all * 100) if total_all > 0 else 0.0
+    all_m = calc_group_metrics(filtered_df, contingent_sum_all)
+    overall_ratio = (
+        round(contingent_sum_all / healthy_comp_sum_all, 1)
+        if healthy_comp_sum_all > 0
+        else None
+    )
+    overall_ratio_str = f"{overall_ratio} уч." if overall_ratio is not None else "—"
 
-    o1, o2, o3, o4, o5, o6 = st.columns(6)
-    o1.metric("Школ в отчете", len(grouped_schools))
-    o2.metric("Общий контингент", f"{contingent_sum_all} чел.")
-    o3.metric("Всего единиц", total_all)
-    o4.metric("Исправно", healthy_all)
-    o5.metric("Требуют ремонта", repair_all)
-    o6.metric("Общий коэф. исправности", f"{k_isp_all:.1f}%")
+    o1_1, o1_2, o1_3, o1_4 = st.columns(4)
+    o1_1.metric("Школ в отчете", len(grouped_schools))
+    o1_2.metric("Общий контингент", f"{contingent_sum_all} чел.")
+    o1_3.metric("Компьютерное оборудование", all_m["comp_total"])
+    o1_4.metric("Интерактивное оборудование", all_m["inter_total"])
 
-    st.caption(f"Подлежит списанию всего: {writeoff_all} ед.")
+    o2_1, o2_2, o2_3, o2_4, o2_5 = st.columns(5)
+    o2_1.metric("Всего единиц", all_m["total"])
+    o2_2.metric("Исправно", all_m["healthy"])
+    o2_3.metric("Ремонт / Списание", f"{all_m['repair']} / {all_m['writeoff']}")
+    o2_4.metric("Общий коэф. исправности", f"{all_m['k_isp']:.1f}%")
+    o2_5.metric("Уч. на 1 исправный ПК/ноут./планшет", overall_ratio_str)
 
     col_g1, col_g2 = st.columns(2)
     with col_g1:
-        st.subheader("Всего техники по школам")
-        if not filtered_df.empty and filtered_df["school_name"].str.strip().any():
-            school_counts = filtered_df["school_name"].value_counts().reset_index()
-            school_counts.columns = ["school_name", "count"]
-            fig_schools = px.bar(
-                school_counts,
-                x="school_name",
-                y="count",
-                labels={"school_name": "Школа", "count": "Количество"},
+        st.subheader("Компьютерное и интерактивное оборудование по школам")
+        if not filtered_df.empty:
+            group_chart_rows = []
+            for (_, s_name), s_df in grouped_schools:
+                gm = calc_group_metrics(s_df, 0)
+                group_chart_rows.append(
+                    {
+                        "Школа": s_name,
+                        "Группа": "Компьютерное оборудование",
+                        "Количество": gm["comp_total"],
+                    }
+                )
+                group_chart_rows.append(
+                    {
+                        "Школа": s_name,
+                        "Группа": "Интерактивное оборудование",
+                        "Количество": gm["inter_total"],
+                    }
+                )
+            fig_groups = px.bar(
+                pd.DataFrame(group_chart_rows),
+                x="Школа",
+                y="Количество",
+                color="Группа",
+                barmode="group",
                 template="plotly_white",
             )
-            st.plotly_chart(fig_schools, use_container_width=True)
+            st.plotly_chart(fig_groups, use_container_width=True)
         else:
-            st.info("Нет данных по школам.")
+            st.info("Нет данных для графика по группам оборудования.")
 
     with col_g2:
         st.subheader("Распределение по категориям")
@@ -280,6 +353,38 @@ else:
         else:
             st.info("Нет данных по категориям.")
 
+    # Сводная таблица по школам с новыми группами и коэффициентом
+    st.subheader("Сводная таблица по школам")
+    summary_rows = []
+    for (s_id, s_name), s_df in grouped_schools:
+        s_own = next((x.strip() for x in s_df["ownership_type"] if str(x).strip()), "—")
+        s_cont_num = pd.to_numeric(
+            s_df["student_count"].astype(str).str.replace(" ", "", regex=False),
+            errors="coerce",
+        ).dropna()
+        s_cont = int(s_cont_num.max()) if not s_cont_num.empty else 0
+        gm = calc_group_metrics(s_df, s_cont)
+        summary_rows.append(
+            {
+                "ID школы": s_id,
+                "Наименование школы": s_name,
+                "Форма собственности": s_own,
+                "Контингент учащихся": s_cont,
+                "Компьютерное оборудование": gm["comp_total"],
+                "Интерактивное оборудование": gm["inter_total"],
+                "Исправных ПК/ноут./планшетов": gm["healthy_comp"],
+                "Учащихся на 1 исправный ПК/ноут./планшет": (
+                    gm["students_per_healthy_comp"]
+                    if gm["students_per_healthy_comp"] is not None
+                    else "—"
+                ),
+                "Коэф. исправности (%)": round(gm["k_isp"], 1),
+            }
+        )
+    if summary_rows:
+        st.dataframe(pd.DataFrame(summary_rows), use_container_width=True, hide_index=True)
+
+    # Общий реестр
     display_columns = [
         "school_id",
         "region",
