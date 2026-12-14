@@ -384,12 +384,6 @@ def page_schools_and_stats(filtered_df: pd.DataFrame):
 
             render_single_school_charts(s_df, f"{idx}_{s_id}_{s_name}")
 
-    st.divider()
-
-    summary_df = build_schools_summary_df(filtered_df)
-    st.subheader("Сводная статистика по школам")
-    st.dataframe(summary_df, use_container_width=True, hide_index=True)
-
 
 def page_overall_stats(filtered_df: pd.DataFrame):
     st.title("Общая статистика")
@@ -436,7 +430,12 @@ def page_overall_stats(filtered_df: pd.DataFrame):
 
     st.divider()
 
-    # Графики по школам (перенесены в Общую статистику)
+    st.subheader("Сводная статистика по школам")
+    st.dataframe(summary_df, use_container_width=True, hide_index=True)
+
+    st.divider()
+
+    # Графики по школам
     col_s1, col_s2 = st.columns(2)
     with col_s1:
         st.subheader("Компьютерное и интерактивное оборудование по школам")
