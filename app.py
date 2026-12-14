@@ -76,6 +76,28 @@ def is_interactive_equipment(category: str) -> bool:
     return any(k in val for k in INTERACTIVE_KEYWORDS)
 
 
+def classify_equipment_group(category: str) -> str:
+    if is_computer_equipment(category):
+        return "Компьютерное оборудование"
+    if is_interactive_equipment(category):
+        return "Интерактивное оборудование"
+    return "Прочее оборудование"
+
+
+def extract_year_label(val: str) -> str:
+    s = str(val).strip()
+    if not s:
+        return "Не указан"
+    s_clean = s.replace(".0", "")
+    digits = "".join(ch for ch in s_clean if ch.isdigit())
+    if len(digits) >= 4:
+        for i in range(len(digits) - 3):
+            y = digits[i : i + 4]
+            if 1990 <= int(y) <= 2035:
+                return y
+    return s
+
+
 def calc_group_metrics(sub_df: pd.DataFrame, contingent: int) -> dict:
     total = len(sub_df)
     status_series = sub_df["status"].astype(str).str.lower()
@@ -259,7 +281,11 @@ def build_schools_summary_df(filtered_df: pd.DataFrame) -> pd.DataFrame:
 def render_top_nav_buttons():
     b1, b2 = st.columns(2)
     with b1:
-        if st.button("Данные и статистика по школам", key="top_btn_schools_all", use_container_width=True):
+        if st.button(
+            "Данные и статистика по школам",
+            key="top_btn_schools_all",
+            use_container_width=True,
+        ):
             st.session_state["active_page"] = "Данные и статистика по школам"
             st.rerun()
     with b2:
@@ -408,6 +434,72 @@ def page_overall_stats(filtered_df: pd.DataFrame):
 
     st.divider()
 
+    # График 1: Закуп оборудования по годам (с разбивкой по группам)
+    st.subheader("Закуп оборудования по годам")
+    year_df = filtered_df.copy()
+    year_df["Год закупки"] = year_df["year_of_purchase"].astype(str).apply(extract_year_label)
+    year_df["Группа оборудования"] = (
+        year_df["category"].astype(str).apply(classify_equipment_group)
+    )
+    by_year_group = (
+        year_df.groupby(["Год закупки", "Группа оборудования"], as_index=False)
+        .size()
+        .rename(columns={"size": "Количество"})
+    )
+    if not by_year_group.empty:
+        fig_years = px.bar(
+            by_year_group,
+            x="Год закупки",
+            y="Количество",
+            color="Группа оборудования",
+            barmode="stack",
+            labels={"Год закупки": "Год приобретения", "Количество": "Количество единиц"},
+            template="plotly_white",
+        )
+        fig_years.update_xaxes(type="category")
+        st.plotly_chart(fig_years, use_container_width=True)
+
+    # Графики 2 и 3: Статусы и группы оборудования
+    col_g1, col_g2 = st.columns(2)
+    with col_g1:
+        st.subheader("Распределение по техническому статусу")
+        status_clean = filtered_df["status"].astype(str).str.strip()
+        status_clean = status_clean[status_clean != ""]
+        if not status_clean.empty:
+            st_counts = status_clean.value_counts().reset_index()
+            st_counts.columns = ["Статус", "Количество"]
+            fig_status = px.pie(
+                st_counts,
+                names="Статус",
+                values="Количество",
+                hole=0.35,
+                template="plotly_white",
+            )
+            st.plotly_chart(fig_status, use_container_width=True)
+        else:
+            st.info("Нет данных по статусам.")
+
+    with col_g2:
+        st.subheader("Соотношение групп оборудования")
+        group_totals = pd.DataFrame(
+            [
+                {"Группа": "Компьютерное оборудование", "Количество": all_m["comp_total"]},
+                {
+                    "Группа": "Интерактивное оборудование",
+                    "Количество": all_m["inter_total"],
+                },
+            ]
+        )
+        fig_group_tot = px.bar(
+            group_totals,
+            x="Группа",
+            y="Количество",
+            color="Группа",
+            template="plotly_white",
+        )
+        st.plotly_chart(fig_group_tot, use_container_width=True)
+
+    # График 4: Распределение по категориям
     if filtered_df["category"].astype(str).str.strip().any():
         st.subheader("Распределение по категориям")
         cat_counts = filtered_df["category"].value_counts().reset_index()
