@@ -1,3 +1,4 @@
+from datetime import datetime
 import pandas as pd
 import plotly.express as px
 import streamlit as st
@@ -65,6 +66,19 @@ INTERACTIVE_KEYWORDS = ("интерактивн", "панел", "доск", "п�
 
 PAGES = ["Данные и статистика по школам", "Общая статистика"]
 
+DEFAULT_MODEL_PARAMS = {
+    "norm_comp": 5.0,       # v_c1 на 100 обучающихся (из статьи)
+    "norm_inter": 2.0,      # v_c2 на 100 обучающихся (из статьи)
+    "norm_other": 3.0,      # v_c3 на 100 обучающихся (из статьи)
+    "w_comp": 0.40,         # w_c1 (из статьи)
+    "w_inter": 0.30,        # w_c2 (из статьи)
+    "w_other": 0.30,        # w_c3 (из статьи)
+    "lambda_u": 0.40,       # вес износа u_s,c (из статьи)
+    "lambda_f": 0.30,       # вес вероятности отказа f_s,c (из статьи)
+    "lambda_t": 0.30,       # вес превышения срока службы t_s,c (из статьи)
+    "service_life_years": 5,
+}
+
 
 def is_computer_equipment(category: str) -> bool:
     val = str(category).strip().lower()
@@ -98,6 +112,23 @@ def extract_year_label(val: str) -> str:
     return s
 
 
+def extract_year_int(val: str) -> int | None:
+    label = extract_year_label(val)
+    if label.isdigit() and len(label) == 4:
+        return int(label)
+    return None
+
+
+def interpret_sufficiency_index(idx_val: float) -> str:
+    if idx_val > 0.8:
+        return "Высокий уровень"
+    if idx_val > 0.6:
+        return "Удовлетворительный уровень"
+    if idx_val > 0.4:
+        return "Недостаточный уровень"
+    return "Критический уровень"
+
+
 def calc_group_metrics(sub_df: pd.DataFrame, contingent: int) -> dict:
     total = len(sub_df)
     status_series = sub_df["status"].astype(str).str.lower()
@@ -127,6 +158,115 @@ def calc_group_metrics(sub_df: pd.DataFrame, contingent: int) -> dict:
         "inter_total": inter_total,
         "healthy_comp": healthy_comp,
         "students_per_healthy_comp": students_per_healthy_comp,
+    }
+
+
+def calc_model_indices(sub_df: pd.DataFrame, contingent: int, params: dict) -> dict:
+    """
+    Расчет индексов по модели статьи (формулы 1-5):
+    - R_{s,c} = v_c * N_s / 100
+    - K_{s,c} = min(A_{s,c} / R_{s,c}, 1)
+    - rho_{s,c} = lambda_u * u_{s,c} + lambda_f * f_{s,c} + lambda_t * t_{s,c}
+    - K_tilde_{s,c} = K_{s,c} * (1 - rho_{s,c})
+    - I_s = sum(w_c * K_tilde_{s,c})
+    """
+    current_year = datetime.now().year
+    service_life = max(1, int(params.get("service_life_years", 5)))
+
+    w_sum = (
+        float(params.get("w_comp", 0.4))
+        + float(params.get("w_inter", 0.3))
+        + float(params.get("w_other", 0.3))
+    )
+    if w_sum <= 0:
+        w_comp, w_inter, w_other = 0.4, 0.3, 0.3
+    else:
+        w_comp = float(params.get("w_comp", 0.4)) / w_sum
+        w_inter = float(params.get("w_inter", 0.3)) / w_sum
+        w_other = float(params.get("w_other", 0.3)) / w_sum
+
+    lam_sum = (
+        float(params.get("lambda_u", 0.4))
+        + float(params.get("lambda_f", 0.3))
+        + float(params.get("lambda_t", 0.3))
+    )
+    if lam_sum <= 0:
+        lam_u, lam_f, lam_t = 0.4, 0.3, 0.3
+    else:
+        lam_u = float(params.get("lambda_u", 0.4)) / lam_sum
+        lam_f = float(params.get("lambda_f", 0.3)) / lam_sum
+        lam_t = float(params.get("lambda_t", 0.3)) / lam_sum
+
+    groups_spec = [
+        ("comp", "Компьютерное оборудование", float(params.get("norm_comp", 5.0)), w_comp),
+        ("inter", "Интерактивное оборудование", float(params.get("norm_inter", 2.0)), w_inter),
+        ("other", "Прочее оборудование", float(params.get("norm_other", 3.0)), w_other),
+    ]
+
+    cat_series = sub_df["category"].astype(str).apply(classify_equipment_group)
+    status_series = sub_df["status"].astype(str).str.lower()
+    years_series = sub_df["year_of_purchase"].astype(str).apply(extract_year_int)
+
+    i_s = 0.0
+    avg_rho = 0.0
+    total_norm_r = 0.0
+    group_details = {}
+
+    for key, g_label, norm_per_100, w_c in groups_spec:
+        g_df = sub_df[cat_series == g_label]
+        actual_a = float(len(g_df))
+        norm_r = (norm_per_100 * contingent / 100.0) if contingent > 0 else 0.0
+        total_norm_r += norm_r
+
+        if norm_r > 0:
+            k_sc = min(actual_a / norm_r, 1.0)
+        else:
+            k_sc = 1.0 if actual_a > 0 else 0.0
+
+        if len(g_df) > 0:
+            g_status = status_series.loc[g_df.index]
+            g_years = years_series.loc[g_df.index]
+            n_items = float(len(g_df))
+
+            # Доля неисправного / требующего ремонта / списанного оборудования
+            non_healthy = float(
+                (~g_status.str.contains("исправ", na=False)).sum()
+            )
+            repair_or_writeoff = float(
+                g_status.str.contains("рем|спис|неисправ|авар", na=False).sum()
+            )
+            aged_items = float(
+                g_years.dropna().apply(lambda y: (current_year - y) > service_life).sum()
+            )
+
+            u_sc = min(max(non_healthy / n_items, 0.0), 1.0)
+            f_sc = min(max(repair_or_writeoff / n_items, 0.0), 1.0)
+            t_sc = min(max(aged_items / n_items, 0.0), 1.0)
+        else:
+            u_sc = 0.25
+            f_sc = 0.15
+            t_sc = 0.20
+
+        rho_sc = min(max(lam_u * u_sc + lam_f * f_sc + lam_t * t_sc, 0.0), 0.95)
+        k_tilde_sc = max(k_sc * (1.0 - rho_sc), 0.0)
+
+        i_s += w_c * k_tilde_sc
+        avg_rho += w_c * rho_sc
+        group_details[key] = {
+            "actual_a": actual_a,
+            "norm_r": round(norm_r, 2),
+            "k_sc": round(k_sc, 3),
+            "rho_sc": round(rho_sc, 3),
+            "k_tilde_sc": round(k_tilde_sc, 3),
+        }
+
+    i_s = min(max(i_s, 0.0), 1.0)
+    return {
+        "I_s": round(i_s, 3),
+        "level": interpret_sufficiency_index(i_s),
+        "rho_avg": round(avg_rho, 3),
+        "norm_total": round(total_norm_r, 1),
+        "groups": group_details,
     }
 
 
@@ -246,7 +386,13 @@ def get_school_contingent(s_df: pd.DataFrame) -> int:
     return int(s_contingent_num.max()) if not s_contingent_num.empty else 0
 
 
-def build_schools_summary_df(filtered_df: pd.DataFrame) -> pd.DataFrame:
+def get_model_params() -> dict:
+    if "model_params" not in st.session_state:
+        st.session_state["model_params"] = dict(DEFAULT_MODEL_PARAMS)
+    return st.session_state["model_params"]
+
+
+def build_schools_summary_df(filtered_df: pd.DataFrame, params: dict) -> pd.DataFrame:
     grouped_schools = list(
         filtered_df.groupby(["school_id", "school_name"], sort=False, dropna=False)
     )
@@ -255,6 +401,7 @@ def build_schools_summary_df(filtered_df: pd.DataFrame) -> pd.DataFrame:
         s_own = next((x.strip() for x in s_df["ownership_type"] if str(x).strip()), "—")
         s_cont = get_school_contingent(s_df)
         gm = calc_group_metrics(s_df, s_cont)
+        idx_info = calc_model_indices(s_df, s_cont, params)
         rows.append(
             {
                 "ID школы": s_id,
@@ -273,9 +420,77 @@ def build_schools_summary_df(filtered_df: pd.DataFrame) -> pd.DataFrame:
                     else "—"
                 ),
                 "Коэф. исправности (%)": round(gm["k_isp"], 1),
+                "Композитный риск ρ_s": idx_info["rho_avg"],
+                "Индекс обеспеченности I_s": idx_info["I_s"],
+                "Уровень по I_s": idx_info["level"],
             }
         )
     return pd.DataFrame(rows)
+
+
+def build_municipal_indices_df(filtered_df: pd.DataFrame, params: dict) -> tuple[pd.DataFrame, float]:
+    """
+    Расчет муниципальных индексов I_m, весов beta_m, вклада beta_m * I_m
+    и регионального индекса I_r (формулы 8-15 статьи).
+    """
+    grouped_schools = list(
+        filtered_df.groupby(["school_id", "school_name"], sort=False, dropna=False)
+    )
+    school_records = []
+    for (s_id, s_name), s_df in grouped_schools:
+        dist = next((x.strip() for x in s_df["district"] if str(x).strip()), "")
+        sett = next((x.strip() for x in s_df["settlement"] if str(x).strip()), "")
+        muni_label = dist or sett or "Не указан"
+        s_cont = get_school_contingent(s_df)
+        idx_info = calc_model_indices(s_df, s_cont, params)
+        school_records.append(
+            {
+                "muni": muni_label,
+                "school_name": s_name,
+                "students": s_cont,
+                "I_s": idx_info["I_s"],
+            }
+        )
+
+    total_students_r = sum(r["students"] for r in school_records)
+    muni_groups: dict[str, list[dict]] = {}
+    for rec in school_records:
+        muni_groups.setdefault(rec["muni"], []).append(rec)
+
+    rows = []
+    i_r_weighted = 0.0
+    fallback_i_r = 0.0
+
+    for muni, recs in muni_groups.items():
+        n_m = sum(r["students"] for r in recs)
+        if n_m > 0:
+            i_m = sum((r["students"] / n_m) * r["I_s"] for r in recs)
+        else:
+            i_m = sum(r["I_s"] for r in recs) / len(recs)
+
+        if total_students_r > 0:
+            beta_m = n_m / total_students_r
+            contrib_m = beta_m * i_m
+            i_r_weighted += contrib_m
+        else:
+            beta_m = 1.0 / len(muni_groups)
+            contrib_m = beta_m * i_m
+            fallback_i_r += contrib_m
+
+        rows.append(
+            {
+                "Территория (район/н.п.)": muni,
+                "Школ": len(recs),
+                "Контингент N_m": n_m,
+                "Доля контингента β_m": round(beta_m, 3),
+                "Индекс I_m": round(i_m, 3),
+                "Вклад в индекс β_m·I_m": round(contrib_m, 3),
+                "Уровень по I_m": interpret_sufficiency_index(i_m),
+            }
+        )
+
+    i_r = round(i_r_weighted if total_students_r > 0 else fallback_i_r, 3)
+    return pd.DataFrame(rows), i_r
 
 
 def render_top_nav_buttons():
@@ -336,7 +551,7 @@ def render_single_school_charts(s_df: pd.DataFrame, school_key: str):
             st.info("Нет данных по годам приобретения.")
 
 
-def page_schools_and_stats(filtered_df: pd.DataFrame):
+def page_schools_and_stats(filtered_df: pd.DataFrame, params: dict):
     st.title("🏫 Данные и статистика по школам")
     render_top_nav_buttons()
 
@@ -356,6 +571,7 @@ def page_schools_and_stats(filtered_df: pd.DataFrame):
         s_ownership = next((x.strip() for x in s_df["ownership_type"] if str(x).strip()), "—")
         s_contingent = get_school_contingent(s_df)
         m = calc_group_metrics(s_df, s_contingent)
+        idx_info = calc_model_indices(s_df, s_contingent, params)
 
         ratio_str = (
             f"{m['students_per_healthy_comp']} уч."
@@ -382,10 +598,15 @@ def page_schools_and_stats(filtered_df: pd.DataFrame):
             r2_4.metric("Списание", m["writeoff"])
             r2_5.metric("Коэф. исправности", f"{m['k_isp']:.1f}%")
 
+            r3_1, r3_2, r3_3 = st.columns(3)
+            r3_1.metric("Индекс обеспеченности I_s", f"{idx_info['I_s']:.3f}")
+            r3_2.metric("Композитный риск ρ_s", f"{idx_info['rho_avg']:.3f}")
+            r3_3.metric("Уровень по шкале I_s", idx_info["level"])
+
             render_single_school_charts(s_df, f"{idx}_{s_id}_{s_name}")
 
 
-def page_overall_stats(filtered_df: pd.DataFrame):
+def page_overall_stats(filtered_df: pd.DataFrame, params: dict):
     st.title("Общая статистика")
     render_top_nav_buttons()
 
@@ -393,10 +614,101 @@ def page_overall_stats(filtered_df: pd.DataFrame):
         st.warning("Нет данных по выбранным фильтрам.")
         return
 
+    with st.expander("Параметры модели оценки обеспеченности (нормативы и веса рисков)"):
+        p1, p2, p3 = st.columns(3)
+        with p1:
+            norm_comp = st.number_input(
+                "Норматив ПК/ноут./планшетов на 100 уч. (v_c1)",
+                min_value=0.0,
+                max_value=200.0,
+                value=float(params["norm_comp"]),
+                step=0.5,
+            )
+            norm_inter = st.number_input(
+                "Норматив интерактива на 100 уч. (v_c2)",
+                min_value=0.0,
+                max_value=200.0,
+                value=float(params["norm_inter"]),
+                step=0.5,
+            )
+            norm_other = st.number_input(
+                "Норматив прочего оборудования на 100 уч. (v_c3)",
+                min_value=0.0,
+                max_value=200.0,
+                value=float(params["norm_other"]),
+                step=0.5,
+            )
+        with p2:
+            w_comp = st.number_input(
+                "Вес группы ПК/ноут./планшет (w_c1)",
+                min_value=0.0,
+                max_value=1.0,
+                value=float(params["w_comp"]),
+                step=0.05,
+            )
+            w_inter = st.number_input(
+                "Вес группы интерактива (w_c2)",
+                min_value=0.0,
+                max_value=1.0,
+                value=float(params["w_inter"]),
+                step=0.05,
+            )
+            w_other = st.number_input(
+                "Вес прочего оборудования (w_c3)",
+                min_value=0.0,
+                max_value=1.0,
+                value=float(params["w_other"]),
+                step=0.05,
+            )
+        with p3:
+            lambda_u = st.number_input(
+                "Вес фактора износа (λ_u)",
+                min_value=0.0,
+                max_value=1.0,
+                value=float(params["lambda_u"]),
+                step=0.05,
+            )
+            lambda_f = st.number_input(
+                "Вес вероятности отказа (λ_f)",
+                min_value=0.0,
+                max_value=1.0,
+                value=float(params["lambda_f"]),
+                step=0.05,
+            )
+            lambda_t = st.number_input(
+                "Вес превышения срока службы (λ_t)",
+                min_value=0.0,
+                max_value=1.0,
+                value=float(params["lambda_t"]),
+                step=0.05,
+            )
+            service_life = st.number_input(
+                "Нормативный срок службы (лет)",
+                min_value=1,
+                max_value=30,
+                value=int(params["service_life_years"]),
+                step=1,
+            )
+
+        params = {
+            "norm_comp": norm_comp,
+            "norm_inter": norm_inter,
+            "norm_other": norm_other,
+            "w_comp": w_comp,
+            "w_inter": w_inter,
+            "w_other": w_other,
+            "lambda_u": lambda_u,
+            "lambda_f": lambda_f,
+            "lambda_t": lambda_t,
+            "service_life_years": int(service_life),
+        }
+        st.session_state["model_params"] = params
+
     grouped_schools = list(
         filtered_df.groupby(["school_id", "school_name"], sort=False, dropna=False)
     )
-    summary_df = build_schools_summary_df(filtered_df)
+    summary_df = build_schools_summary_df(filtered_df, params)
+    muni_df, i_r = build_municipal_indices_df(filtered_df, params)
 
     contingent_sum_all = 0
     healthy_comp_sum_all = 0
@@ -428,10 +740,34 @@ def page_overall_stats(filtered_df: pd.DataFrame):
     o2_4.metric("Общий коэф. исправности", f"{all_m['k_isp']:.1f}%")
     o2_5.metric("Уч. на 1 исправный ПК/ноут./планшет", overall_ratio_str)
 
+    m_idx1, m_idx2, m_idx3 = st.columns(3)
+    m_idx1.metric("Агрегированный индекс I_r", f"{i_r:.3f}")
+    m_idx2.metric("Уровень обеспеченности по I_r", interpret_sufficiency_index(i_r))
+    avg_is_val = (
+        round(summary_df["Индекс обеспеченности I_s"].mean(), 3)
+        if not summary_df.empty
+        else 0.0
+    )
+    m_idx3.metric("Средний индекс школ (I_s)", f"{avg_is_val:.3f}")
+
     st.divider()
 
-    st.subheader("Сводная статистика по школам")
+    st.subheader("Сводная статистика и индексы по школам")
     st.dataframe(summary_df, use_container_width=True, hide_index=True)
+
+    st.subheader("Муниципальные индексы I_m и вклад территорий в индекс I_r")
+    st.dataframe(muni_df, use_container_width=True, hide_index=True)
+
+    if not muni_df.empty:
+        fig_muni = px.bar(
+            muni_df,
+            x="Территория (район/н.п.)",
+            y=["Доля контингента β_m", "Вклад в индекс β_m·I_m"],
+            barmode="group",
+            title="Доля контингента и вклад территорий в агрегированный индекс",
+            template="plotly_white",
+        )
+        st.plotly_chart(fig_muni, use_container_width=True)
 
     st.divider()
 
@@ -467,12 +803,12 @@ def page_overall_stats(filtered_df: pd.DataFrame):
         st.plotly_chart(fig_groups, use_container_width=True)
 
     with col_s2:
-        st.subheader("Коэффициент исправности по школам (%)")
+        st.subheader("Индекс обеспеченности I_s и коэф. исправности по школам")
         if not summary_df.empty:
             fig_isp = px.bar(
                 summary_df,
                 x="Наименование школы",
-                y="Коэф. исправности (%)",
+                y="Индекс обеспеченности I_s",
                 template="plotly_white",
             )
             st.plotly_chart(fig_isp, use_container_width=True)
@@ -586,6 +922,7 @@ st.session_state["active_page"] = selected_page
 
 try:
     raw_df, load_errors = load_five_schools(SCHOOL_CSV_URLS)
+    model_params = get_model_params()
 
     for err in load_errors:
         st.sidebar.warning(err)
@@ -600,9 +937,9 @@ try:
     else:
         filtered = apply_sidebar_filters(raw_df)
         if st.session_state["active_page"] == "Общая статистика":
-            page_overall_stats(filtered)
+            page_overall_stats(filtered, model_params)
         else:
-            page_schools_and_stats(filtered)
+            page_schools_and_stats(filtered, model_params)
 except Exception as exc:
     st.title("🏫 Ошибка отображения")
     render_top_nav_buttons()
