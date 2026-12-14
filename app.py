@@ -1,5 +1,3 @@
-import json
-import os
 import pandas as pd
 import plotly.express as px
 import streamlit as st
@@ -10,16 +8,13 @@ st.set_page_config(
     layout="wide",
 )
 
-st.title("🏫 Дэшборд учета оборудования по 5 школам")
-st.markdown("Сверху — показатели по каждой школе отдельно, ниже — общая статистика и реестр.")
-
 # Вставьте сюда CSV-ссылки всех 5 таблиц/листов (по одной на каждую школу)
 SCHOOL_CSV_URLS = [
-    "https://docs.google.com/spreadsheets/d/e/2PACX-1vR2nE_fxZPQFUOD35nafGfvuEMLjwLz2hxPJ_f4xLecJ_LDKT-J6KZkQRpBcyePmjVKN5yh8g7e_5lP/pub?gid=0&single=true&output=csv",
-    "https://docs.google.com/spreadsheets/d/e/2PACX-1vR2nE_fxZPQFUOD35nafGfvuEMLjwLz2hxPJ_f4xLecJ_LDKT-J6KZkQRpBcyePmjVKN5yh8g7e_5lP/pub?gid=1265193918&single=true&output=csv",
-    "https://docs.google.com/spreadsheets/d/e/2PACX-1vR2nE_fxZPQFUOD35nafGfvuEMLjwLz2hxPJ_f4xLecJ_LDKT-J6KZkQRpBcyePmjVKN5yh8g7e_5lP/pub?gid=1376592434&single=true&output=csv",
-    "https://docs.google.com/spreadsheets/d/e/2PACX-1vR2nE_fxZPQFUOD35nafGfvuEMLjwLz2hxPJ_f4xLecJ_LDKT-J6KZkQRpBcyePmjVKN5yh8g7e_5lP/pub?gid=981654092&single=true&output=csv",
-    "https://docs.google.com/spreadsheets/d/e/2PACX-1vR2nE_fxZPQFUOD35nafGfvuEMLjwLz2hxPJ_f4xLecJ_LDKT-J6KZkQRpBcyePmjVKN5yh8g7e_5lP/pub?gid=559461962&single=true&output=csv",
+    "https://docs.google.com/spreadsheets/d/e/ШКОЛА_1_ID/pub?gid=0&single=true&output=csv",
+    "https://docs.google.com/spreadsheets/d/e/ШКОЛА_2_ID/pub?gid=0&single=true&output=csv",
+    "https://docs.google.com/spreadsheets/d/e/ШКОЛА_3_ID/pub?gid=0&single=true&output=csv",
+    "https://docs.google.com/spreadsheets/d/e/ШКОЛА_4_ID/pub?gid=0&single=true&output=csv",
+    "https://docs.google.com/spreadsheets/d/e/ШКОЛА_5_ID/pub?gid=0&single=true&output=csv",
 ]
 
 COLUMN_MAPPING = {
@@ -168,15 +163,7 @@ def load_five_schools(urls: list[str]) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)
 
 
-df = load_five_schools(SCHOOL_CSV_URLS)
-
-if df.empty:
-    st.warning(
-        "Данные по школам еще не загружены. "
-        "Проверьте ссылки в `SCHOOL_CSV_URLS` и публикацию листов в формате CSV."
-    )
-else:
-    # Боковая панель фильтров
+def apply_sidebar_filters(df: pd.DataFrame) -> pd.DataFrame:
     st.sidebar.header("Фильтры")
 
     regions = sorted([x for x in df["region"].unique() if str(x).strip()])
@@ -223,33 +210,42 @@ else:
     if selected_years:
         filtered_df = filtered_df[filtered_df["year_of_purchase"].isin(selected_years)]
 
-    # ==========================================
-    # БЛОК 1 (СВЕРХУ): КАЖДАЯ ШКОЛА ОТДЕЛЬНО
-    # ==========================================
-    st.header("Данные по каждой школе")
+    return filtered_df
+
+
+def get_school_contingent(s_df: pd.DataFrame) -> int:
+    s_contingent_num = pd.to_numeric(
+        s_df["student_count"].astype(str).str.replace(" ", "", regex=False),
+        errors="coerce",
+    ).dropna()
+    return int(s_contingent_num.max()) if not s_contingent_num.empty else 0
+
+
+def page_schools(filtered_df: pd.DataFrame):
+    st.title("🏫 Данные по каждой школе")
+    st.markdown(
+        "Нажмите **Общая статистика** в навигации или кнопке ниже, чтобы открыть сводные показатели по всем школам."
+    )
+
+    if st.button("Общая статистика"):
+        st.session_state["active_page"] = "Общая статистика"
+        st.rerun()
+
+    if filtered_df.empty:
+        st.warning("Нет данных по выбранным фильтрам.")
+        return
 
     grouped_schools = list(
         filtered_df.groupby(["school_id", "school_name"], sort=False, dropna=False)
     )
-
-    contingent_sum_all = 0
-    healthy_comp_sum_all = 0
 
     for (s_id, s_name), s_df in grouped_schools:
         s_region = next((x.strip() for x in s_df["region"] if str(x).strip()), "—")
         s_district = next((x.strip() for x in s_df["district"] if str(x).strip()), "—")
         s_settlement = next((x.strip() for x in s_df["settlement"] if str(x).strip()), "—")
         s_ownership = next((x.strip() for x in s_df["ownership_type"] if str(x).strip()), "—")
-
-        s_contingent_num = pd.to_numeric(
-            s_df["student_count"].astype(str).str.replace(" ", "", regex=False),
-            errors="coerce",
-        ).dropna()
-        s_contingent = int(s_contingent_num.max()) if not s_contingent_num.empty else 0
-        contingent_sum_all += s_contingent
-
+        s_contingent = get_school_contingent(s_df)
         m = calc_group_metrics(s_df, s_contingent)
-        healthy_comp_sum_all += m["healthy_comp"]
 
         ratio_str = (
             f"{m['students_per_healthy_comp']} уч."
@@ -276,12 +272,31 @@ else:
             r2_4.metric("Списание", m["writeoff"])
             r2_5.metric("Коэф. исправности", f"{m['k_isp']:.1f}%")
 
-    st.divider()
 
-    # ==========================================
-    # БЛОК 2 (ВНИЗУ): ОБЩАЯ СТАТИСТИКА И РЕЕСТР
-    # ==========================================
-    st.header("Общая статистика по всем школам")
+def page_overall_stats(filtered_df: pd.DataFrame):
+    st.title("Общая статистика")
+    st.markdown("Сводные показатели, графики и общий реестр по всем школам.")
+
+    if st.button("← Назад к списку школ"):
+        st.session_state["active_page"] = "Данные по школам"
+        st.rerun()
+
+    if filtered_df.empty:
+        st.warning("Нет данных по выбранным фильтрам.")
+        return
+
+    grouped_schools = list(
+        filtered_df.groupby(["school_id", "school_name"], sort=False, dropna=False)
+    )
+
+    contingent_sum_all = 0
+    healthy_comp_sum_all = 0
+
+    for _, s_df in grouped_schools:
+        s_cont = get_school_contingent(s_df)
+        contingent_sum_all += s_cont
+        gm = calc_group_metrics(s_df, s_cont)
+        healthy_comp_sum_all += gm["healthy_comp"]
 
     all_m = calc_group_metrics(filtered_df, contingent_sum_all)
     overall_ratio = (
@@ -304,42 +319,41 @@ else:
     o2_4.metric("Общий коэф. исправности", f"{all_m['k_isp']:.1f}%")
     o2_5.metric("Уч. на 1 исправный ПК/ноут./планшет", overall_ratio_str)
 
+    st.divider()
+
     col_g1, col_g2 = st.columns(2)
     with col_g1:
         st.subheader("Компьютерное и интерактивное оборудование по школам")
-        if not filtered_df.empty:
-            group_chart_rows = []
-            for (_, s_name), s_df in grouped_schools:
-                gm = calc_group_metrics(s_df, 0)
-                group_chart_rows.append(
-                    {
-                        "Школа": s_name,
-                        "Группа": "Компьютерное оборудование",
-                        "Количество": gm["comp_total"],
-                    }
-                )
-                group_chart_rows.append(
-                    {
-                        "Школа": s_name,
-                        "Группа": "Интерактивное оборудование",
-                        "Количество": gm["inter_total"],
-                    }
-                )
-            fig_groups = px.bar(
-                pd.DataFrame(group_chart_rows),
-                x="Школа",
-                y="Количество",
-                color="Группа",
-                barmode="group",
-                template="plotly_white",
+        group_chart_rows = []
+        for (_, s_name), s_df in grouped_schools:
+            gm = calc_group_metrics(s_df, 0)
+            group_chart_rows.append(
+                {
+                    "Школа": s_name,
+                    "Группа": "Компьютерное оборудование",
+                    "Количество": gm["comp_total"],
+                }
             )
-            st.plotly_chart(fig_groups, use_container_width=True)
-        else:
-            st.info("Нет данных для графика по группам оборудования.")
+            group_chart_rows.append(
+                {
+                    "Школа": s_name,
+                    "Группа": "Интерактивное оборудование",
+                    "Количество": gm["inter_total"],
+                }
+            )
+        fig_groups = px.bar(
+            pd.DataFrame(group_chart_rows),
+            x="Школа",
+            y="Количество",
+            color="Группа",
+            barmode="group",
+            template="plotly_white",
+        )
+        st.plotly_chart(fig_groups, use_container_width=True)
 
     with col_g2:
         st.subheader("Распределение по категориям")
-        if not filtered_df.empty and filtered_df["category"].str.strip().any():
+        if filtered_df["category"].str.strip().any():
             cat_counts = filtered_df["category"].value_counts().reset_index()
             cat_counts.columns = ["category", "count"]
             fig_cat = px.bar(
@@ -353,16 +367,11 @@ else:
         else:
             st.info("Нет данных по категориям.")
 
-    # Сводная таблица по школам с новыми группами и коэффициентом
     st.subheader("Сводная таблица по школам")
     summary_rows = []
     for (s_id, s_name), s_df in grouped_schools:
         s_own = next((x.strip() for x in s_df["ownership_type"] if str(x).strip()), "—")
-        s_cont_num = pd.to_numeric(
-            s_df["student_count"].astype(str).str.replace(" ", "", regex=False),
-            errors="coerce",
-        ).dropna()
-        s_cont = int(s_cont_num.max()) if not s_cont_num.empty else 0
+        s_cont = get_school_contingent(s_df)
         gm = calc_group_metrics(s_df, s_cont)
         summary_rows.append(
             {
@@ -384,7 +393,6 @@ else:
     if summary_rows:
         st.dataframe(pd.DataFrame(summary_rows), use_container_width=True, hide_index=True)
 
-    # Общий реестр
     display_columns = [
         "school_id",
         "region",
@@ -416,3 +424,29 @@ else:
         use_container_width=True,
         hide_index=True,
     )
+
+
+if "active_page" not in st.session_state:
+    st.session_state["active_page"] = "Данные по школам"
+
+st.sidebar.title("Навигация")
+selected_page = st.sidebar.radio(
+    "Раздел",
+    options=["Данные по школам", "Общая статистика"],
+    index=0 if st.session_state["active_page"] == "Данные по школам" else 1,
+)
+st.session_state["active_page"] = selected_page
+
+raw_df = load_five_schools(SCHOOL_CSV_URLS)
+
+if raw_df.empty:
+    st.warning(
+        "Данные по школам еще не загружены. "
+        "Проверьте ссылки в `SCHOOL_CSV_URLS` и публикацию листов в формате CSV."
+    )
+else:
+    filtered = apply_sidebar_filters(raw_df)
+    if st.session_state["active_page"] == "Общая статистика":
+        page_overall_stats(filtered)
+    else:
+        page_schools(filtered)
