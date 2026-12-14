@@ -63,7 +63,7 @@ REQUIRED_COLS = [
 COMPUTER_KEYWORDS = ("компьютер", "пк", "ноутбук", "нетбук", "планшет")
 INTERACTIVE_KEYWORDS = ("интерактивн", "панел", "доск", "проектор")
 
-PAGES = ["Данные по школам", "Статистика по школам", "Общая статистика"]
+PAGES = ["Данные и статистика по школам", "Общая статистика"]
 
 
 def is_computer_equipment(category: str) -> bool:
@@ -257,23 +257,19 @@ def build_schools_summary_df(filtered_df: pd.DataFrame) -> pd.DataFrame:
 
 
 def render_top_nav_buttons():
-    b1, b2, b3 = st.columns(3)
+    b1, b2 = st.columns(2)
     with b1:
-        if st.button("Данные по школам", key="top_btn_schools", use_container_width=True):
-            st.session_state["active_page"] = "Данные по школам"
+        if st.button("Данные и статистика по школам", key="top_btn_schools_all", use_container_width=True):
+            st.session_state["active_page"] = "Данные и статистика по школам"
             st.rerun()
     with b2:
-        if st.button("Статистика по школам", key="top_btn_school_stats", use_container_width=True):
-            st.session_state["active_page"] = "Статистика по школам"
-            st.rerun()
-    with b3:
         if st.button("Общая статистика", key="top_btn_overall", use_container_width=True):
             st.session_state["active_page"] = "Общая статистика"
             st.rerun()
 
 
-def page_schools(filtered_df: pd.DataFrame):
-    st.title("🏫 Данные по каждой школе")
+def page_schools_and_stats(filtered_df: pd.DataFrame):
+    st.title("🏫 Данные и статистика по школам")
     render_top_nav_buttons()
 
     if filtered_df.empty:
@@ -284,6 +280,7 @@ def page_schools(filtered_df: pd.DataFrame):
         filtered_df.groupby(["school_id", "school_name"], sort=False, dropna=False)
     )
 
+    st.subheader("Карточки по каждой школе")
     for (s_id, s_name), s_df in grouped_schools:
         s_region = next((x.strip() for x in s_df["region"] if str(x).strip()), "—")
         s_district = next((x.strip() for x in s_df["district"] if str(x).strip()), "—")
@@ -317,24 +314,13 @@ def page_schools(filtered_df: pd.DataFrame):
             r2_4.metric("Списание", m["writeoff"])
             r2_5.metric("Коэф. исправности", f"{m['k_isp']:.1f}%")
 
-
-def page_school_stats(filtered_df: pd.DataFrame):
-    st.title("Статистика по школам")
-    render_top_nav_buttons()
-
-    if filtered_df.empty:
-        st.warning("Нет данных по выбранным фильтрам.")
-        return
+    st.divider()
 
     summary_df = build_schools_summary_df(filtered_df)
-    st.subheader("Сводная таблица по школам")
+    st.subheader("Сводная статистика по школам")
     st.dataframe(summary_df, use_container_width=True, hide_index=True)
 
     st.divider()
-
-    grouped_schools = list(
-        filtered_df.groupby(["school_id", "school_name"], sort=False, dropna=False)
-    )
 
     col_g1, col_g2 = st.columns(2)
     with col_g1:
@@ -469,7 +455,7 @@ def page_overall_stats(filtered_df: pd.DataFrame):
 
 
 if st.session_state.get("active_page") not in PAGES:
-    st.session_state["active_page"] = "Данные по школам"
+    st.session_state["active_page"] = "Данные и статистика по школам"
 
 st.sidebar.title("Навигация")
 selected_page = st.sidebar.radio(
@@ -494,12 +480,10 @@ try:
         )
     else:
         filtered = apply_sidebar_filters(raw_df)
-        if st.session_state["active_page"] == "Статистика по школам":
-            page_school_stats(filtered)
-        elif st.session_state["active_page"] == "Общая статистика":
+        if st.session_state["active_page"] == "Общая статистика":
             page_overall_stats(filtered)
         else:
-            page_schools(filtered)
+            page_schools_and_stats(filtered)
 except Exception as exc:
     st.title("🏫 Ошибка отображения")
     render_top_nav_buttons()
