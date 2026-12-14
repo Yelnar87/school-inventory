@@ -294,6 +294,48 @@ def render_top_nav_buttons():
             st.rerun()
 
 
+def render_single_school_charts(s_df: pd.DataFrame, school_key: str):
+    c1, c2 = st.columns(2)
+
+    with c1:
+        cat_clean = s_df["category"].astype(str).str.strip()
+        cat_clean = cat_clean[cat_clean != ""]
+        if not cat_clean.empty:
+            cat_counts = cat_clean.value_counts().reset_index()
+            cat_counts.columns = ["Категория", "Количество"]
+            fig_cat = px.bar(
+                cat_counts,
+                x="Категория",
+                y="Количество",
+                title="Оборудование по категориям",
+                template="plotly_white",
+            )
+            st.plotly_chart(fig_cat, use_container_width=True, key=f"cat_{school_key}")
+        else:
+            st.info("Нет данных по категориям.")
+
+    with c2:
+        year_series = s_df["year_of_purchase"].astype(str).apply(extract_year_label)
+        year_counts = (
+            year_series.groupby(year_series)
+            .size()
+            .reset_index(name="Количество")
+            .rename(columns={"year_of_purchase": "Год приобретения"})
+        )
+        if not year_counts.empty:
+            fig_yr = px.bar(
+                year_counts,
+                x="Год приобретения",
+                y="Количество",
+                title="Закуп по годам",
+                template="plotly_white",
+            )
+            fig_yr.update_xaxes(type="category")
+            st.plotly_chart(fig_yr, use_container_width=True, key=f"yr_{school_key}")
+        else:
+            st.info("Нет данных по годам приобретения.")
+
+
 def page_schools_and_stats(filtered_df: pd.DataFrame):
     st.title("🏫 Данные и статистика по школам")
     render_top_nav_buttons()
@@ -306,8 +348,8 @@ def page_schools_and_stats(filtered_df: pd.DataFrame):
         filtered_df.groupby(["school_id", "school_name"], sort=False, dropna=False)
     )
 
-    st.subheader("Карточки по каждой школе")
-    for (s_id, s_name), s_df in grouped_schools:
+    st.subheader("Карточки и графики по каждой школе")
+    for idx, ((s_id, s_name), s_df) in enumerate(grouped_schools):
         s_region = next((x.strip() for x in s_df["region"] if str(x).strip()), "—")
         s_district = next((x.strip() for x in s_df["district"] if str(x).strip()), "—")
         s_settlement = next((x.strip() for x in s_df["settlement"] if str(x).strip()), "—")
@@ -340,54 +382,13 @@ def page_schools_and_stats(filtered_df: pd.DataFrame):
             r2_4.metric("Списание", m["writeoff"])
             r2_5.metric("Коэф. исправности", f"{m['k_isp']:.1f}%")
 
+            render_single_school_charts(s_df, f"{idx}_{s_id}_{s_name}")
+
     st.divider()
 
     summary_df = build_schools_summary_df(filtered_df)
     st.subheader("Сводная статистика по школам")
     st.dataframe(summary_df, use_container_width=True, hide_index=True)
-
-    st.divider()
-
-    col_g1, col_g2 = st.columns(2)
-    with col_g1:
-        st.subheader("Компьютерное и интерактивное оборудование по школам")
-        group_chart_rows = []
-        for (_, s_name), s_df in grouped_schools:
-            gm = calc_group_metrics(s_df, 0)
-            group_chart_rows.append(
-                {
-                    "Школа": s_name,
-                    "Группа": "Компьютерное оборудование",
-                    "Количество": gm["comp_total"],
-                }
-            )
-            group_chart_rows.append(
-                {
-                    "Школа": s_name,
-                    "Группа": "Интерактивное оборудование",
-                    "Количество": gm["inter_total"],
-                }
-            )
-        fig_groups = px.bar(
-            pd.DataFrame(group_chart_rows),
-            x="Школа",
-            y="Количество",
-            color="Группа",
-            barmode="group",
-            template="plotly_white",
-        )
-        st.plotly_chart(fig_groups, use_container_width=True)
-
-    with col_g2:
-        st.subheader("Коэффициент исправности по школам (%)")
-        if not summary_df.empty:
-            fig_isp = px.bar(
-                summary_df,
-                x="Наименование школы",
-                y="Коэф. исправности (%)",
-                template="plotly_white",
-            )
-            st.plotly_chart(fig_isp, use_container_width=True)
 
 
 def page_overall_stats(filtered_df: pd.DataFrame):
@@ -401,6 +402,7 @@ def page_overall_stats(filtered_df: pd.DataFrame):
     grouped_schools = list(
         filtered_df.groupby(["school_id", "school_name"], sort=False, dropna=False)
     )
+    summary_df = build_schools_summary_df(filtered_df)
 
     contingent_sum_all = 0
     healthy_comp_sum_all = 0
@@ -434,7 +436,51 @@ def page_overall_stats(filtered_df: pd.DataFrame):
 
     st.divider()
 
-    # График 1: Закуп оборудования по годам (с разбивкой по группам)
+    # Графики по школам (перенесены в Общую статистику)
+    col_s1, col_s2 = st.columns(2)
+    with col_s1:
+        st.subheader("Компьютерное и интерактивное оборудование по школам")
+        group_chart_rows = []
+        for (_, s_name), s_df in grouped_schools:
+            gm = calc_group_metrics(s_df, 0)
+            group_chart_rows.append(
+                {
+                    "Школа": s_name,
+                    "Группа": "Компьютерное оборудование",
+                    "Количество": gm["comp_total"],
+                }
+            )
+            group_chart_rows.append(
+                {
+                    "Школа": s_name,
+                    "Группа": "Интерактивное оборудование",
+                    "Количество": gm["inter_total"],
+                }
+            )
+        fig_groups = px.bar(
+            pd.DataFrame(group_chart_rows),
+            x="Школа",
+            y="Количество",
+            color="Группа",
+            barmode="group",
+            template="plotly_white",
+        )
+        st.plotly_chart(fig_groups, use_container_width=True)
+
+    with col_s2:
+        st.subheader("Коэффициент исправности по школам (%)")
+        if not summary_df.empty:
+            fig_isp = px.bar(
+                summary_df,
+                x="Наименование школы",
+                y="Коэф. исправности (%)",
+                template="plotly_white",
+            )
+            st.plotly_chart(fig_isp, use_container_width=True)
+
+    st.divider()
+
+    # Закуп оборудования по годам
     st.subheader("Закуп оборудования по годам")
     year_df = filtered_df.copy()
     year_df["Год закупки"] = year_df["year_of_purchase"].astype(str).apply(extract_year_label)
@@ -459,7 +505,7 @@ def page_overall_stats(filtered_df: pd.DataFrame):
         fig_years.update_xaxes(type="category")
         st.plotly_chart(fig_years, use_container_width=True)
 
-    # Графики 2 и 3: Статусы и группы оборудования
+    # Статусы и категории
     col_g1, col_g2 = st.columns(2)
     with col_g1:
         st.subheader("Распределение по техническому статусу")
@@ -480,38 +526,20 @@ def page_overall_stats(filtered_df: pd.DataFrame):
             st.info("Нет данных по статусам.")
 
     with col_g2:
-        st.subheader("Соотношение групп оборудования")
-        group_totals = pd.DataFrame(
-            [
-                {"Группа": "Компьютерное оборудование", "Количество": all_m["comp_total"]},
-                {
-                    "Группа": "Интерактивное оборудование",
-                    "Количество": all_m["inter_total"],
-                },
-            ]
-        )
-        fig_group_tot = px.bar(
-            group_totals,
-            x="Группа",
-            y="Количество",
-            color="Группа",
-            template="plotly_white",
-        )
-        st.plotly_chart(fig_group_tot, use_container_width=True)
-
-    # График 4: Распределение по категориям
-    if filtered_df["category"].astype(str).str.strip().any():
         st.subheader("Распределение по категориям")
-        cat_counts = filtered_df["category"].value_counts().reset_index()
-        cat_counts.columns = ["category", "count"]
-        fig_cat = px.bar(
-            cat_counts,
-            x="category",
-            y="count",
-            labels={"category": "Категория", "count": "Количество"},
-            template="plotly_white",
-        )
-        st.plotly_chart(fig_cat, use_container_width=True)
+        if filtered_df["category"].astype(str).str.strip().any():
+            cat_counts = filtered_df["category"].value_counts().reset_index()
+            cat_counts.columns = ["category", "count"]
+            fig_cat = px.bar(
+                cat_counts,
+                x="category",
+                y="count",
+                labels={"category": "Категория", "count": "Количество"},
+                template="plotly_white",
+            )
+            st.plotly_chart(fig_cat, use_container_width=True)
+        else:
+            st.info("Нет данных по категориям.")
 
     display_columns = [
         "school_id",
