@@ -168,10 +168,6 @@ def render_auth_sidebar():
             else:
                 st.error("Неверный логин или пароль.")
 
-        st.caption(
-            "Демо-доступ: `user` / `user123` (пользователь), `admin` / `admin123` (админ)."
-        )
-
     with tab_register:
         with st.form("form_register", clear_on_submit=True):
             reg_name = st.text_input("ФИО / организация", key="reg_name").strip()
