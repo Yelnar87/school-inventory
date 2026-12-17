@@ -10,6 +10,7 @@ st.set_page_config(
     page_title=SITE_TITLE,
     page_icon="🏫",
     layout="wide",
+    initial_sidebar_state="expanded",
 )
 
 # Вставьте сюда CSV-ссылки всех 5 таблиц/листов (по одной на каждую школу)
@@ -84,6 +85,397 @@ DEFAULT_MODEL_PARAMS = {
 
 PASSWORD_SALT = "school_inventory_auth_2026"
 
+MODERN_PALETTE = [
+    "#2563EB",  # Royal Blue
+    "#0EA5E9",  # Sky
+    "#10B981",  # Emerald
+    "#F59E0B",  # Amber
+    "#8B5CF6",  # Violet
+    "#EC4899",  # Rose
+]
+
+
+def inject_modern_theme():
+    st.markdown(
+        """
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+        <style>
+            :root {
+                --brand-primary: #2563EB;
+                --brand-accent: #0EA5E9;
+                --brand-dark: #0F172A;
+                --brand-muted: #64748B;
+                --surface: #FFFFFF;
+                --surface-alt: #F8FAFC;
+                --border-light: rgba(15, 23, 42, 0.08);
+                --shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.04);
+                --shadow-md: 0 12px 32px rgba(15, 23, 42, 0.08);
+                --radius-lg: 20px;
+                --radius-md: 14px;
+            }
+
+            html, body, [class*="css"] {
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            }
+
+            .stApp {
+                background:
+                    radial-gradient(circle at 8% 0%, rgba(37, 99, 235, 0.08) 0%, transparent 40%),
+                    radial-gradient(circle at 92% 4%, rgba(14, 165, 233, 0.09) 0%, transparent 38%),
+                    linear-gradient(180deg, #F8FAFC 0%, #F1F5F9 100%);
+                color: var(--brand-dark);
+            }
+
+            h1, h2, h3, .hero-title, .section-title {
+                font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
+                letter-spacing: -0.025em;
+            }
+
+            .block-container {
+                padding-top: 1.5rem;
+                padding-bottom: 3rem;
+                max-width: 1380px;
+            }
+
+            /* Sidebar styling */
+            section[data-testid="stSidebar"] {
+                background: rgba(255, 255, 255, 0.88);
+                backdrop-filter: blur(16px);
+                border-right: 1px solid var(--border-light);
+            }
+
+            /* Hero splash banner (home gate) */
+            .hero-splash {
+                position: relative;
+                overflow: hidden;
+                border-radius: 26px;
+                padding: 2.75rem 2.5rem;
+                background:
+                    radial-gradient(circle at 85% 20%, rgba(56, 189, 248, 0.35) 0%, transparent 45%),
+                    radial-gradient(circle at 15% 85%, rgba(99, 102, 241, 0.32) 0%, transparent 48%),
+                    linear-gradient(135deg, #0F172A 0%, #1E293B 55%, #1D4ED8 100%);
+                color: #FFFFFF;
+                box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+                margin-bottom: 1.5rem;
+            }
+
+            .hero-badge {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.45rem;
+                padding: 0.38rem 0.9rem;
+                border-radius: 999px;
+                background: rgba(255, 255, 255, 0.14);
+                border: 1px solid rgba(255, 255, 255, 0.22);
+                font-size: 0.8rem;
+                font-weight: 600;
+                letter-spacing: 0.02em;
+                margin-bottom: 1.15rem;
+                backdrop-filter: blur(8px);
+            }
+
+            .hero-title {
+                font-size: clamp(2rem, 3.6vw, 3rem);
+                font-weight: 800;
+                line-height: 1.12;
+                margin: 0 0 0.85rem 0;
+                color: #FFFFFF;
+            }
+
+            .hero-subtitle {
+                font-size: 1.05rem;
+                line-height: 1.6;
+                color: rgba(241, 245, 249, 0.86);
+                max-width: 600px;
+                margin-bottom: 1.75rem;
+            }
+
+            .hero-features {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 0.85rem;
+            }
+
+            .hero-feature-item {
+                background: rgba(255, 255, 255, 0.08);
+                border: 1px solid rgba(255, 255, 255, 0.14);
+                border-radius: 14px;
+                padding: 0.85rem 1rem;
+                backdrop-filter: blur(8px);
+            }
+
+            .hero-feature-item i {
+                font-size: 1.15rem;
+                color: #7DD3FC;
+                display: inline-block;
+                margin-bottom: 0.35rem;
+            }
+
+            .hero-feature-title {
+                font-size: 0.88rem;
+                font-weight: 700;
+                color: #FFFFFF;
+                margin-bottom: 0.15rem;
+            }
+
+            .hero-feature-desc {
+                font-size: 0.78rem;
+                color: rgba(226, 232, 240, 0.82);
+            }
+
+            /* Dashboard compact header banner */
+            .page-hero {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 1rem;
+                padding: 1.5rem 1.75rem;
+                border-radius: var(--radius-lg);
+                background: linear-gradient(135deg, #0F172A 0%, #1E3A8A 65%, #2563EB 100%);
+                color: #FFFFFF;
+                box-shadow: var(--shadow-md);
+                margin-bottom: 1.25rem;
+            }
+
+            .page-hero-left {
+                display: flex;
+                align-items: center;
+                gap: 1rem;
+            }
+
+            .page-hero-icon {
+                width: 52px;
+                height: 52px;
+                border-radius: 15px;
+                background: rgba(255, 255, 255, 0.16);
+                border: 1px solid rgba(255, 255, 255, 0.25);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 1.5rem;
+                color: #FFFFFF;
+                flex-shrink: 0;
+            }
+
+            .page-hero-title {
+                font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+                font-size: 1.55rem;
+                font-weight: 800;
+                margin: 0;
+                line-height: 1.2;
+                color: #FFFFFF;
+            }
+
+            .page-hero-sub {
+                font-size: 0.88rem;
+                color: rgba(226, 232, 240, 0.88);
+                margin: 0.2rem 0 0 0;
+            }
+
+            .page-hero-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.4rem;
+                padding: 0.42rem 0.9rem;
+                border-radius: 999px;
+                background: rgba(255, 255, 255, 0.14);
+                border: 1px solid rgba(255, 255, 255, 0.22);
+                font-size: 0.8rem;
+                font-weight: 600;
+                color: #F8FAFC;
+                white-space: nowrap;
+            }
+
+            /* Section header with icon */
+            .section-heading {
+                display: flex;
+                align-items: center;
+                gap: 0.55rem;
+                font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+                font-size: 1.18rem;
+                font-weight: 700;
+                color: #0F172A;
+                margin: 1.25rem 0 0.7rem 0;
+            }
+
+            .section-heading i {
+                color: #2563EB;
+                font-size: 1.15rem;
+            }
+
+            /* Metric cards */
+            div[data-testid="stMetric"] {
+                background: rgba(255, 255, 255, 0.94);
+                border: 1px solid var(--border-light);
+                border-radius: var(--radius-md);
+                padding: 0.9rem 1.05rem;
+                box-shadow: var(--shadow-sm);
+                transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+            }
+
+            div[data-testid="stMetric"]:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+                border-color: rgba(37, 99, 235, 0.28);
+            }
+
+            div[data-testid="stMetric"] label {
+                font-size: 0.76rem !important;
+                font-weight: 600 !important;
+                text-transform: uppercase;
+                letter-spacing: 0.03em;
+                color: #64748B !important;
+            }
+
+            div[data-testid="stMetric"] div[data-testid="stMetricValue"] {
+                font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
+                font-size: 1.45rem !important;
+                font-weight: 800 !important;
+                color: #0F172A !important;
+            }
+
+            /* Glass containers (school cards / auth card) */
+            div[data-testid="stVerticalBlockBorderWrapper"] {
+                background: rgba(255, 255, 255, 0.92);
+                border: 1px solid rgba(15, 23, 42, 0.08) !important;
+                border-radius: var(--radius-lg) !important;
+                padding: 0.25rem 0.35rem;
+                box-shadow: var(--shadow-md);
+                backdrop-filter: blur(12px);
+            }
+
+            /* Buttons */
+            div.stButton > button,
+            div[data-testid="stFormSubmitButton"] > button {
+                border-radius: 12px !important;
+                font-weight: 600 !important;
+                font-size: 0.9rem !important;
+                padding: 0.55rem 1.1rem !important;
+                border: 1px solid rgba(15, 23, 42, 0.1) !important;
+                transition: all 0.18s ease !important;
+            }
+
+            div.stButton > button[kind="primary"],
+            div[data-testid="stFormSubmitButton"] > button {
+                background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%) !important;
+                color: #FFFFFF !important;
+                border: none !important;
+                box-shadow: 0 6px 16px rgba(37, 99, 235, 0.28) !important;
+            }
+
+            div.stButton > button:hover {
+                transform: translateY(-1px);
+                box-shadow: 0 8px 20px rgba(15, 23, 42, 0.1) !important;
+            }
+
+            /* Tabs */
+            button[data-baseweb="tab"] {
+                font-family: 'Inter', sans-serif !important;
+                font-weight: 600 !important;
+                font-size: 0.9rem !important;
+                padding: 0.6rem 1rem !important;
+            }
+
+            /* Dataframes */
+            div[data-testid="stDataFrame"] {
+                border-radius: var(--radius-md);
+                overflow: hidden;
+                border: 1px solid var(--border-light);
+                box-shadow: var(--shadow-sm);
+            }
+
+            /* Status pill badge for index level */
+            .index-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.35rem;
+                padding: 0.28rem 0.72rem;
+                border-radius: 999px;
+                font-size: 0.78rem;
+                font-weight: 700;
+            }
+            .pill-high { background: #DCFCE7; color: #166534; }
+            .pill-good { background: #DBEAFE; color: #1E40AF; }
+            .pill-low  { background: #FEF3C7; color: #92400E; }
+            .pill-crit { background: #FEE2E2; color: #991B1B; }
+
+            @media (max-width: 900px) {
+                .hero-features { grid-template-columns: 1fr; }
+                .page-hero { flex-direction: column; align-items: flex-start; }
+            }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def style_plotly_fig(fig, title: str | None = None):
+    fig.update_layout(
+        template="plotly_white",
+        font=dict(family="Inter, sans-serif", size=12, color="#334155"),
+        title=dict(
+            text=title if title is not None else fig.layout.title.text,
+            font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=15, color="#0F172A"),
+            x=0.0,
+        ),
+        paper_bgcolor="rgba(255,255,255,0)",
+        plot_bgcolor="rgba(255,255,255,0)",
+        margin=dict(l=16, r=16, t=48, b=24),
+        hoverlabel=dict(bgcolor="#0F172A", font_color="#FFFFFF", font_family="Inter, sans-serif"),
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.02,
+            xanchor="right",
+            x=1.0,
+            title=None,
+        ),
+    )
+    fig.update_xaxes(showgrid=False, linecolor="rgba(15,23,42,0.12)")
+    fig.update_yaxes(gridcolor="rgba(15,23,42,0.06)", zeroline=False)
+    return fig
+
+
+def level_pill_html(level: str) -> str:
+    low = level.lower()
+    if "высок" in low:
+        cls, icon = "pill-high", "bi-shield-check"
+    elif "удовлетв" in low:
+        cls, icon = "pill-good", "bi-check-circle"
+    elif "недостаточ" in low:
+        cls, icon = "pill-low", "bi-exclamation-triangle"
+    else:
+        cls, icon = "pill-crit", "bi-exclamation-octagon"
+    return f'<span class="index-pill {cls}"><i class="bi {icon}"></i> {level}</span>'
+
+
+def render_page_hero(icon_cls: str, title: str, subtitle: str, badge_text: str):
+    st.markdown(
+        f"""
+        <div class="page-hero">
+            <div class="page-hero-left">
+                <div class="page-hero-icon"><i class="bi {icon_cls}"></i></div>
+                <div>
+                    <div class="page-hero-title">{title}</div>
+                    <div class="page-hero-sub">{subtitle}</div>
+                </div>
+            </div>
+            <div class="page-hero-pill"><i class="bi bi-broadcast"></i> {badge_text}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_section_heading(icon_cls: str, text: str):
+    st.markdown(
+        f'<div class="section-heading"><i class="bi {icon_cls}"></i><span>{text}</span></div>',
+        unsafe_allow_html=True,
+    )
+
 
 def hash_password(password: str) -> str:
     return hashlib.sha256(f"{PASSWORD_SALT}:{password}".encode("utf-8")).hexdigest()
@@ -128,13 +520,18 @@ def is_logged_in() -> bool:
 
 
 def render_account_forms(prefix: str):
-    tab_login, tab_register = st.tabs(["Вход", "Регистрация"])
+    tab_login, tab_register = st.tabs(["Вход в систему", "Регистрация"])
 
     with tab_login:
         with st.form(f"{prefix}_form_login", clear_on_submit=False):
-            login_input = st.text_input("Логин", key=f"{prefix}_login_input").strip()
+            login_input = st.text_input(
+                "Логин", placeholder="Введите ваш логин", key=f"{prefix}_login_input"
+            ).strip()
             pass_input = st.text_input(
-                "Пароль", type="password", key=f"{prefix}_pass_input"
+                "Пароль",
+                type="password",
+                placeholder="Введите пароль",
+                key=f"{prefix}_pass_input",
             )
             submitted_login = st.form_submit_button("Войти", use_container_width=True)
 
@@ -150,9 +547,15 @@ def render_account_forms(prefix: str):
 
     with tab_register:
         with st.form(f"{prefix}_form_register", clear_on_submit=True):
-            reg_name = st.text_input("ФИО / организация", key=f"{prefix}_reg_name").strip()
+            reg_name = st.text_input(
+                "ФИО / организация",
+                placeholder="Например, КГУ СОШ №1",
+                key=f"{prefix}_reg_name",
+            ).strip()
             reg_login = st.text_input(
-                "Придумайте логин (без пробелов)", key=f"{prefix}_reg_login"
+                "Придумайте логин (без пробелов)",
+                placeholder="school_user",
+                key=f"{prefix}_reg_login",
             ).strip()
             reg_pass = st.text_input(
                 "Придумайте пароль (от 4 символов)",
@@ -163,7 +566,7 @@ def render_account_forms(prefix: str):
                 "Повторите пароль", type="password", key=f"{prefix}_reg_pass2"
             )
             submitted_reg = st.form_submit_button(
-                "Зарегистрироваться", use_container_width=True
+                "Создать аккаунт", use_container_width=True
             )
 
         if submitted_reg:
@@ -201,17 +604,46 @@ def render_account_forms(prefix: str):
 
 
 def render_gate_home_page():
-    st.title(f"🏫 {SITE_TITLE}")
-    st.caption(
-        "Доступ к данным по школам, индексам обеспеченности и аналитике открывается после входа или регистрации."
-    )
+    col_hero, col_auth = st.columns([1.35, 1], gap="large")
 
-    _, center_col, _ = st.columns([1, 2, 1])
-    with center_col:
+    with col_hero:
+        st.markdown(
+            f"""
+            <div class="hero-splash">
+                <div class="hero-badge"><i class="bi bi-stars"></i> Аналитическая платформа мониторинга</div>
+                <div class="hero-title">{SITE_TITLE}</div>
+                <div class="hero-subtitle">
+                    Единое цифровое пространство для учёта компьютерного и интерактивного оборудования,
+                    оценки эксплуатационных рисков и расчёта иерархических индексов обеспеченности
+                    на уровне школы, района и региона.
+                </div>
+                <div class="hero-features">
+                    <div class="hero-feature-item">
+                        <i class="bi bi-cpu"></i>
+                        <div class="hero-feature-title">Живой реестр</div>
+                        <div class="hero-feature-desc">Синхронизация данных напрямую из Google Таблиц</div>
+                    </div>
+                    <div class="hero-feature-item">
+                        <i class="bi bi-graph-up-arrow"></i>
+                        <div class="hero-feature-title">Индексы I_s / I_m / I_r</div>
+                        <div class="hero-feature-desc">Риск-ориентированная оценка обеспеченности</div>
+                    </div>
+                    <div class="hero-feature-item">
+                        <i class="bi bi-shield-lock"></i>
+                        <div class="hero-feature-title">Контроль доступа</div>
+                        <div class="hero-feature-desc">Раздельные кабинеты пользователя и администратора</div>
+                    </div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    with col_auth:
         with st.container(border=True):
-            st.subheader("🔐 Учетная запись")
-            st.write(
-                "Войдите под существующей учётной записью или зарегистрируйте новый аккаунт пользователя."
+            render_section_heading("bi-person-badge", "Учетная запись")
+            st.caption(
+                "Для просмотра страниц «Данные и статистика по школам» и «Общая статистика» войдите или зарегистрируйтесь."
             )
             render_account_forms("home_gate")
 
@@ -219,7 +651,11 @@ def render_gate_home_page():
 def render_auth_sidebar():
     init_auth_state()
     st.sidebar.divider()
-    st.sidebar.subheader("🔐 Учетная запись")
+    st.sidebar.markdown(
+        '<div class="section-heading" style="margin-top:0.2rem;font-size:1rem;">'
+        '<i class="bi bi-person-circle"></i><span>Учетная запись</span></div>',
+        unsafe_allow_html=True,
+    )
 
     if is_logged_in():
         login = st.session_state["auth_user"]
@@ -231,9 +667,10 @@ def render_auth_sidebar():
             st.sidebar.caption(user_info["full_name"])
         if role != "admin":
             st.sidebar.info(
-                "Пользовательская панель"
+                "Пользовательский режим: просмотр данных и индексов открыт, "
+                "изменение параметров модели недоступно."
             )
-        if st.sidebar.button("Выйти", key="btn_logout", use_container_width=True):
+        if st.sidebar.button("Выйти из аккаунта", key="btn_logout", use_container_width=True):
             st.session_state["auth_user"] = None
             st.session_state["auth_role"] = "guest"
             st.rerun()
@@ -480,7 +917,12 @@ def load_five_schools(urls: list[str]) -> tuple[pd.DataFrame, list[str]]:
 
 
 def apply_sidebar_filters(df: pd.DataFrame) -> pd.DataFrame:
-    st.sidebar.header("Фильтры")
+    st.sidebar.divider()
+    st.sidebar.markdown(
+        '<div class="section-heading" style="margin-top:0.2rem;font-size:1rem;">'
+        '<i class="bi bi-funnel"></i><span>Фильтры</span></div>',
+        unsafe_allow_html=True,
+    )
 
     regions = sorted([x for x in df["region"].unique() if str(x).strip()])
     districts = sorted([x for x in df["district"].unique() if str(x).strip()])
@@ -545,11 +987,11 @@ def get_model_params() -> dict:
 
 def render_admin_model_panel(params: dict) -> dict:
     with st.expander(
-        "🛠️ Панель администратора: Параметры модели оценки обеспеченности (нормативы и веса рисков)",
+        "Панель администратора: параметры модели оценки обеспеченности (нормативы и веса рисков)",
         expanded=False,
     ):
         st.caption(
-            "Регулировка доступна только администратору. В обычном пользовательском режиме блок недоступен."
+            "Регулировка доступна только администратору. В обычном пользовательском режиме блок скрыт."
         )
         p1, p2, p3 = st.columns(3)
         with p1:
@@ -769,18 +1211,25 @@ def build_municipal_indices_df(
 
 
 def render_top_nav_buttons():
+    active = st.session_state.get("active_page", PAGES[0])
     b1, b2 = st.columns(2)
     with b1:
         if st.button(
             "Данные и статистика по школам",
             key="top_btn_schools_all",
+            type="primary" if active == PAGES[0] else "secondary",
             use_container_width=True,
         ):
-            st.session_state["active_page"] = "Данные и статистика по школам"
+            st.session_state["active_page"] = PAGES[0]
             st.rerun()
     with b2:
-        if st.button("Общая статистика", key="top_btn_overall", use_container_width=True):
-            st.session_state["active_page"] = "Общая статистика"
+        if st.button(
+            "Общая статистика",
+            key="top_btn_overall",
+            type="primary" if active == PAGES[1] else "secondary",
+            use_container_width=True,
+        ):
+            st.session_state["active_page"] = PAGES[1]
             st.rerun()
 
 
@@ -797,9 +1246,10 @@ def render_single_school_charts(s_df: pd.DataFrame, school_key: str):
                 cat_counts,
                 x="Категория",
                 y="Количество",
-                title="Оборудование по категориям",
-                template="plotly_white",
+                color_discrete_sequence=[MODERN_PALETTE[0]],
             )
+            fig_cat.update_traces(marker_line_width=0, opacity=0.92)
+            style_plotly_fig(fig_cat, "Оборудование по категориям")
             st.plotly_chart(fig_cat, use_container_width=True, key=f"cat_{school_key}")
         else:
             st.info("Нет данных по категориям.")
@@ -817,17 +1267,23 @@ def render_single_school_charts(s_df: pd.DataFrame, school_key: str):
                 year_counts,
                 x="Год приобретения",
                 y="Количество",
-                title="Закуп по годам",
-                template="plotly_white",
+                color_discrete_sequence=[MODERN_PALETTE[1]],
             )
+            fig_yr.update_traces(marker_line_width=0, opacity=0.92)
             fig_yr.update_xaxes(type="category")
+            style_plotly_fig(fig_yr, "Закуп по годам")
             st.plotly_chart(fig_yr, use_container_width=True, key=f"yr_{school_key}")
         else:
             st.info("Нет данных по годам приобретения.")
 
 
 def page_schools_and_stats(filtered_df: pd.DataFrame, params: dict):
-    st.title(f"🏫 {SITE_TITLE} — Данные и статистика по школам")
+    render_page_hero(
+        "bi-building-check",
+        SITE_TITLE,
+        "Данные и статистика по каждой школе: оснащённость, состояние техники и индексы риска",
+        "Онлайн-мониторинг",
+    )
     render_top_nav_buttons()
 
     if filtered_df.empty:
@@ -838,7 +1294,7 @@ def page_schools_and_stats(filtered_df: pd.DataFrame, params: dict):
         filtered_df.groupby(["school_id", "school_name"], sort=False, dropna=False)
     )
 
-    st.subheader("Карточки и графики по каждой школе")
+    render_section_heading("bi-grid-1x2", "Карточки и графики по каждой школе")
     for idx, ((s_id, s_name), s_df) in enumerate(grouped_schools):
         s_region = next((x.strip() for x in s_df["region"] if str(x).strip()), "—")
         s_district = next((x.strip() for x in s_df["district"] if str(x).strip()), "—")
@@ -855,16 +1311,29 @@ def page_schools_and_stats(filtered_df: pd.DataFrame, params: dict):
         )
 
         with st.container(border=True):
-            st.subheader(f"{s_name} (ID: {s_id or '—'})")
-            st.caption(
-                f"Область: {s_region} | Район: {s_district} | Населенный пункт: {s_settlement} | "
-                f"Форма собственности: {s_ownership}"
-            )
+            h_left, h_right = st.columns([3, 1])
+            with h_left:
+                st.markdown(
+                    f'<div style="font-family:Plus Jakarta Sans,sans-serif;font-size:1.25rem;font-weight:800;color:#0F172A;">'
+                    f'<i class="bi bi-mortarboard-fill" style="color:#2563EB;margin-right:0.45rem;"></i>'
+                    f'{s_name} <span style="font-weight:500;font-size:0.9rem;color:#64748B;">(ID: {s_id or "—"})</span></div>',
+                    unsafe_allow_html=True,
+                )
+                st.caption(
+                    f"Область: {s_region} · Район: {s_district} · Нас. пункт: {s_settlement} · "
+                    f"Форма собственности: {s_ownership}"
+                )
+            with h_right:
+                st.markdown(
+                    f'<div style="text-align:right;padding-top:0.2rem;">{level_pill_html(idx_info["level"])}</div>',
+                    unsafe_allow_html=True,
+                )
+
             r1_1, r1_2, r1_3, r1_4 = st.columns(4)
             r1_1.metric("Контингент учащихся", f"{s_contingent} чел.")
             r1_2.metric("Компьютерное оборудование", m["comp_total"])
             r1_3.metric("Интерактивное оборудование", m["inter_total"])
-            r1_4.metric("Уч. на 1 исправный ПК/ноут./планшет", ratio_str)
+            r1_4.metric("Уч. на 1 исправный ПК", ratio_str)
 
             r2_1, r2_2, r2_3, r2_4, r2_5 = st.columns(5)
             r2_1.metric("Всего единиц", m["total"])
@@ -876,13 +1345,18 @@ def page_schools_and_stats(filtered_df: pd.DataFrame, params: dict):
             r3_1, r3_2, r3_3 = st.columns(3)
             r3_1.metric("Индекс обеспеченности I_s", f"{idx_info['I_s']:.3f}")
             r3_2.metric("Композитный риск ρ_s", f"{idx_info['rho_avg']:.3f}")
-            r3_3.metric("Уровень по шкале I_s", idx_info["level"])
+            r3_3.metric("Нормативная потребность R", f"{idx_info['norm_total']}")
 
             render_single_school_charts(s_df, f"{idx}_{s_id}_{s_name}")
 
 
 def page_overall_stats(filtered_df: pd.DataFrame, params: dict):
-    st.title(f"📊 {SITE_TITLE} — Общая статистика")
+    render_page_hero(
+        "bi-bar-chart-line",
+        f"{SITE_TITLE} — Общая статистика",
+        "Сводные показатели, территориальные индексы I_m и I_r, динамика закупок и общий реестр",
+        "Региональный срез",
+    )
     render_top_nav_buttons()
 
     if filtered_df.empty:
@@ -915,6 +1389,7 @@ def page_overall_stats(filtered_df: pd.DataFrame, params: dict):
     )
     overall_ratio_str = f"{overall_ratio} уч." if overall_ratio is not None else "—"
 
+    render_section_heading("bi-speedometer2", "Ключевые показатели")
     o1_1, o1_2, o1_3, o1_4 = st.columns(4)
     o1_1.metric("Школ в отчете", len(grouped_schools))
     o1_2.metric("Общий контингент", f"{contingent_sum_all} чел.")
@@ -926,11 +1401,11 @@ def page_overall_stats(filtered_df: pd.DataFrame, params: dict):
     o2_2.metric("Исправно", all_m["healthy"])
     o2_3.metric("Ремонт / Списание", f"{all_m['repair']} / {all_m['writeoff']}")
     o2_4.metric("Общий коэф. исправности", f"{all_m['k_isp']:.1f}%")
-    o2_5.metric("Уч. на 1 исправный ПК/ноут./планшет", overall_ratio_str)
+    o2_5.metric("Уч. на 1 исправный ПК", overall_ratio_str)
 
     m_idx1, m_idx2, m_idx3 = st.columns(3)
     m_idx1.metric("Агрегированный индекс I_r", f"{i_r:.3f}")
-    m_idx2.metric("Уровень обеспеченности по I_r", interpret_sufficiency_index(i_r))
+    m_idx2.metric("Уровень по I_r", interpret_sufficiency_index(i_r))
     avg_is_val = (
         round(summary_df["Индекс обеспеченности I_s"].mean(), 3)
         if not summary_df.empty
@@ -938,12 +1413,10 @@ def page_overall_stats(filtered_df: pd.DataFrame, params: dict):
     )
     m_idx3.metric("Средний индекс школ (I_s)", f"{avg_is_val:.3f}")
 
-    st.divider()
-
-    st.subheader("Сводная статистика и индексы по школам")
+    render_section_heading("bi-table", "Сводная статистика и индексы по школам")
     st.dataframe(summary_df, use_container_width=True, hide_index=True)
 
-    st.subheader("Муниципальные индексы I_m и вклад территорий в индекс I_r")
+    render_section_heading("bi-geo-alt", "Муниципальные индексы I_m и вклад территорий в индекс I_r")
     st.dataframe(muni_df, use_container_width=True, hide_index=True)
 
     if not muni_df.empty:
@@ -952,16 +1425,14 @@ def page_overall_stats(filtered_df: pd.DataFrame, params: dict):
             x="Территория (район/н.п.)",
             y=["Доля контингента β_m", "Вклад в индекс β_m·I_m"],
             barmode="group",
-            title="Доля контингента и вклад территорий в агрегированный индекс",
-            template="plotly_white",
+            color_discrete_sequence=[MODERN_PALETTE[0], MODERN_PALETTE[2]],
         )
+        style_plotly_fig(fig_muni, "Доля контингента и вклад территорий в региональный индекс")
         st.plotly_chart(fig_muni, use_container_width=True)
-
-    st.divider()
 
     col_s1, col_s2 = st.columns(2)
     with col_s1:
-        st.subheader("Компьютерное и интерактивное оборудование по школам")
+        render_section_heading("bi-pc-display", "Компьютерное и интерактивное оборудование")
         group_chart_rows = []
         for (_, s_name), s_df in grouped_schools:
             gm = calc_group_metrics(s_df, 0)
@@ -985,24 +1456,24 @@ def page_overall_stats(filtered_df: pd.DataFrame, params: dict):
             y="Количество",
             color="Группа",
             barmode="group",
-            template="plotly_white",
+            color_discrete_sequence=[MODERN_PALETTE[0], MODERN_PALETTE[4]],
         )
+        style_plotly_fig(fig_groups, "Оснащённость по школам")
         st.plotly_chart(fig_groups, use_container_width=True)
 
     with col_s2:
-        st.subheader("Индекс обеспеченности I_s по школам")
+        render_section_heading("bi-award", "Индекс обеспеченности I_s по школам")
         if not summary_df.empty:
             fig_isp = px.bar(
                 summary_df,
                 x="Наименование школы",
                 y="Индекс обеспеченности I_s",
-                template="plotly_white",
+                color_discrete_sequence=[MODERN_PALETTE[2]],
             )
+            style_plotly_fig(fig_isp, "Сравнение индекса I_s")
             st.plotly_chart(fig_isp, use_container_width=True)
 
-    st.divider()
-
-    st.subheader("Закуп оборудования по годам")
+    render_section_heading("bi-calendar3", "Закуп оборудования по годам")
     year_df = filtered_df.copy()
     year_df["Год закупки"] = year_df["year_of_purchase"].astype(str).apply(extract_year_label)
     year_df["Группа оборудования"] = (
@@ -1021,14 +1492,15 @@ def page_overall_stats(filtered_df: pd.DataFrame, params: dict):
             color="Группа оборудования",
             barmode="stack",
             labels={"Год закупки": "Год приобретения", "Количество": "Количество единиц"},
-            template="plotly_white",
+            color_discrete_sequence=[MODERN_PALETTE[0], MODERN_PALETTE[1], MODERN_PALETTE[3]],
         )
         fig_years.update_xaxes(type="category")
+        style_plotly_fig(fig_years, "Динамика закупок по группам оборудования")
         st.plotly_chart(fig_years, use_container_width=True)
 
     col_g1, col_g2 = st.columns(2)
     with col_g1:
-        st.subheader("Распределение по техническому статусу")
+        render_section_heading("bi-pie-chart", "Технический статус")
         status_clean = filtered_df["status"].astype(str).str.strip()
         status_clean = status_clean[status_clean != ""]
         if not status_clean.empty:
@@ -1038,15 +1510,16 @@ def page_overall_stats(filtered_df: pd.DataFrame, params: dict):
                 st_counts,
                 names="Статус",
                 values="Количество",
-                hole=0.35,
-                template="plotly_white",
+                hole=0.52,
+                color_discrete_sequence=[MODERN_PALETTE[2], MODERN_PALETTE[3], MODERN_PALETTE[5], MODERN_PALETTE[0]],
             )
+            style_plotly_fig(fig_status, "Распределение по статусам")
             st.plotly_chart(fig_status, use_container_width=True)
         else:
             st.info("Нет данных по статусам.")
 
     with col_g2:
-        st.subheader("Распределение по категориям")
+        render_section_heading("bi-layers", "Категории оборудования")
         if filtered_df["category"].astype(str).str.strip().any():
             cat_counts = filtered_df["category"].value_counts().reset_index()
             cat_counts.columns = ["category", "count"]
@@ -1055,8 +1528,9 @@ def page_overall_stats(filtered_df: pd.DataFrame, params: dict):
                 x="category",
                 y="count",
                 labels={"category": "Категория", "count": "Количество"},
-                template="plotly_white",
+                color_discrete_sequence=[MODERN_PALETTE[4]],
             )
+            style_plotly_fig(fig_cat, "Распределение по категориям")
             st.plotly_chart(fig_cat, use_container_width=True)
         else:
             st.info("Нет данных по категориям.")
@@ -1086,7 +1560,7 @@ def page_overall_stats(filtered_df: pd.DataFrame, params: dict):
         "year_of_purchase": "Год приобретения",
     }
 
-    st.subheader("Общий реестр оборудования")
+    render_section_heading("bi-journal-text", "Общий реестр оборудования")
     st.dataframe(
         filtered_df[display_columns].rename(columns=column_labels),
         use_container_width=True,
@@ -1094,18 +1568,27 @@ def page_overall_stats(filtered_df: pd.DataFrame, params: dict):
     )
 
 
+inject_modern_theme()
 init_auth_state()
 
 if not is_logged_in():
-    st.sidebar.title(SITE_TITLE)
+    st.sidebar.markdown(
+        f'<div style="font-family:Plus Jakarta Sans,sans-serif;font-size:1.15rem;font-weight:800;color:#0F172A;margin-bottom:0.25rem;">'
+        f'<i class="bi bi-building" style="color:#2563EB;margin-right:0.4rem;"></i>{SITE_TITLE}</div>',
+        unsafe_allow_html=True,
+    )
     render_auth_sidebar()
     render_gate_home_page()
     st.stop()
 
 if st.session_state.get("active_page") not in PAGES:
-    st.session_state["active_page"] = "Данные и статистика по школам"
+    st.session_state["active_page"] = PAGES[0]
 
-st.sidebar.title("Навигация")
+st.sidebar.markdown(
+    f'<div style="font-family:Plus Jakarta Sans,sans-serif;font-size:1.15rem;font-weight:800;color:#0F172A;margin-bottom:0.25rem;">'
+    f'<i class="bi bi-compass" style="color:#2563EB;margin-right:0.4rem;"></i>Навигация</div>',
+    unsafe_allow_html=True,
+)
 selected_page = st.sidebar.radio(
     "Раздел",
     options=PAGES,
@@ -1123,7 +1606,12 @@ try:
         st.sidebar.warning(err)
 
     if raw_df.empty:
-        st.title(f"🏫 {SITE_TITLE}")
+        render_page_hero(
+            "bi-cloud-arrow-up",
+            SITE_TITLE,
+            "Подключите CSV-ссылки таблиц школ, чтобы отобразить данные и графики",
+            "Ожидание данных",
+        )
         render_top_nav_buttons()
         st.warning(
             "Данные по школам еще не загружены. "
@@ -1136,6 +1624,11 @@ try:
         else:
             page_schools_and_stats(filtered, model_params)
 except Exception as exc:
-    st.title(f"🏫 {SITE_TITLE} — Ошибка отображения")
+    render_page_hero(
+        "bi-exclamation-triangle",
+        f"{SITE_TITLE} — Ошибка отображения",
+        "Проверьте формат исходных таблиц или попробуйте обновить страницу",
+        "Ошибка",
+    )
     render_top_nav_buttons()
     st.error(f"Произошла ошибка при формировании страницы: {exc}")
