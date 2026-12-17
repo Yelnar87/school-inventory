@@ -4,8 +4,10 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
+SITE_TITLE = "Учет школьного оборудования"
+
 st.set_page_config(
-    page_title="Учет оборудования школ",
+    page_title=SITE_TITLE,
     page_icon="🏫",
     layout="wide",
 )
@@ -68,15 +70,15 @@ INTERACTIVE_KEYWORDS = ("интерактивн", "панел", "доск", "п�
 PAGES = ["Данные и статистика по школам", "Общая статистика"]
 
 DEFAULT_MODEL_PARAMS = {
-    "norm_comp": 5.0,       # v_c1 на 100 обучающихся
-    "norm_inter": 2.0,      # v_c2 на 100 обучающихся
-    "norm_other": 3.0,      # v_c3 на 100 обучающихся
-    "w_comp": 0.40,         # w_c1
-    "w_inter": 0.30,        # w_c2
-    "w_other": 0.30,        # w_c3
-    "lambda_u": 0.40,       # вес фактора износа u_s,c
-    "lambda_f": 0.30,       # вес вероятности отказа f_s,c
-    "lambda_t": 0.30,       # вес превышения срока службы t_s,c
+    "norm_comp": 5.0,
+    "norm_inter": 2.0,
+    "norm_other": 3.0,
+    "w_comp": 0.40,
+    "w_inter": 0.30,
+    "w_other": 0.30,
+    "lambda_u": 0.40,
+    "lambda_f": 0.30,
+    "lambda_t": 0.30,
     "service_life_years": 5,
 }
 
@@ -112,6 +114,7 @@ def init_auth_state():
     if "last_registered_creds" not in st.session_state:
         st.session_state["last_registered_creds"] = None
 
+
 def is_admin() -> bool:
     return st.session_state.get("auth_role") == "admin" and bool(
         st.session_state.get("auth_user")
@@ -124,37 +127,14 @@ def is_logged_in() -> bool:
     ) in ("user", "admin")
 
 
-def render_auth_sidebar():
-    init_auth_state()
-    st.sidebar.divider()
-    st.sidebar.subheader("🔐 Учетная запись")
-
-    if is_logged_in():
-        login = st.session_state["auth_user"]
-        role = st.session_state["auth_role"]
-        user_info = st.session_state["users_db"].get(login, {})
-        role_label = "Администратор" if role == "admin" else "Пользователь"
-        st.sidebar.success(f"Вход выполнен: **{login}** ({role_label})")
-        if user_info.get("full_name"):
-            st.sidebar.caption(user_info["full_name"])
-        if role != "admin":
-            st.sidebar.info(
-                "Пользовательская панель: просмотр данных и индексов доступен, "
-                "изменение параметров модели закрыто."
-            )
-        if st.sidebar.button("Выйти", key="btn_logout", use_container_width=True):
-            st.session_state["auth_user"] = None
-            st.session_state["auth_role"] = "guest"
-            st.rerun()
-        return
-
-    tab_login, tab_register = st.sidebar.tabs(["Вход", "Регистрация"])
+def render_account_forms(prefix: str):
+    tab_login, tab_register = st.tabs(["Вход", "Регистрация"])
 
     with tab_login:
-        with st.form("form_login", clear_on_submit=False):
-            login_input = st.text_input("Логин", key="login_input").strip()
+        with st.form(f"{prefix}_form_login", clear_on_submit=False):
+            login_input = st.text_input("Логин", key=f"{prefix}_login_input").strip()
             pass_input = st.text_input(
-                "Пароль", type="password", key="pass_input"
+                "Пароль", type="password", key=f"{prefix}_pass_input"
             )
             submitted_login = st.form_submit_button("Войти", use_container_width=True)
 
@@ -169,18 +149,18 @@ def render_auth_sidebar():
                 st.error("Неверный логин или пароль.")
 
     with tab_register:
-        with st.form("form_register", clear_on_submit=True):
-            reg_name = st.text_input("ФИО / организация", key="reg_name").strip()
+        with st.form(f"{prefix}_form_register", clear_on_submit=True):
+            reg_name = st.text_input("ФИО / организация", key=f"{prefix}_reg_name").strip()
             reg_login = st.text_input(
-                "Придумайте логин (без пробелов)", key="reg_login"
+                "Придумайте логин (без пробелов)", key=f"{prefix}_reg_login"
             ).strip()
             reg_pass = st.text_input(
                 "Придумайте пароль (от 4 символов)",
                 type="password",
-                key="reg_pass",
+                key=f"{prefix}_reg_pass",
             )
             reg_pass2 = st.text_input(
-                "Повторите пароль", type="password", key="reg_pass2"
+                "Повторите пароль", type="password", key=f"{prefix}_reg_pass2"
             )
             submitted_reg = st.form_submit_button(
                 "Зарегистрироваться", use_container_width=True
@@ -216,8 +196,52 @@ def render_auth_sidebar():
     if st.session_state.get("last_registered_creds"):
         creds = st.session_state["last_registered_creds"]
         st.info(
-            f"Регистрация завершена. Логин: `{creds['login']}`, пароль: `{creds['password']}` ({creds['role']})."
+            f"Регистрация выполнена. Логин: `{creds['login']}`, пароль: `{creds['password']}` ({creds['role']})."
         )
+
+
+def render_gate_home_page():
+    st.title(f"🏫 {SITE_TITLE}")
+    st.caption(
+        "Доступ к данным по школам, индексам обеспеченности и аналитике открывается после входа или регистрации."
+    )
+
+    _, center_col, _ = st.columns([1, 2, 1])
+    with center_col:
+        with st.container(border=True):
+            st.subheader("🔐 Учетная запись")
+            st.write(
+                "Войдите под существующей учётной записью или зарегистрируйте новый аккаунт пользователя."
+            )
+            render_account_forms("home_gate")
+
+
+def render_auth_sidebar():
+    init_auth_state()
+    st.sidebar.divider()
+    st.sidebar.subheader("🔐 Учетная запись")
+
+    if is_logged_in():
+        login = st.session_state["auth_user"]
+        role = st.session_state["auth_role"]
+        user_info = st.session_state["users_db"].get(login, {})
+        role_label = "Администратор" if role == "admin" else "Пользователь"
+        st.sidebar.success(f"Вход выполнен: **{login}** ({role_label})")
+        if user_info.get("full_name"):
+            st.sidebar.caption(user_info["full_name"])
+        if role != "admin":
+            st.sidebar.info(
+                "Пользовательская панель: просмотр данных и индексов доступен, "
+                "изменение параметров модели закрыто."
+            )
+        if st.sidebar.button("Выйти", key="btn_logout", use_container_width=True):
+            st.session_state["auth_user"] = None
+            st.session_state["auth_role"] = "guest"
+            st.rerun()
+        return
+
+    render_account_forms("sidebar_gate")
+
 
 def is_computer_equipment(category: str) -> bool:
     val = str(category).strip().lower()
@@ -682,7 +706,9 @@ def build_schools_summary_df(filtered_df: pd.DataFrame, params: dict) -> pd.Data
     return pd.DataFrame(rows)
 
 
-def build_municipal_indices_df(filtered_df: pd.DataFrame, params: dict) -> tuple[pd.DataFrame, float]:
+def build_municipal_indices_df(
+    filtered_df: pd.DataFrame, params: dict
+) -> tuple[pd.DataFrame, float]:
     grouped_schools = list(
         filtered_df.groupby(["school_id", "school_name"], sort=False, dropna=False)
     )
@@ -802,7 +828,7 @@ def render_single_school_charts(s_df: pd.DataFrame, school_key: str):
 
 
 def page_schools_and_stats(filtered_df: pd.DataFrame, params: dict):
-    st.title("🏫 Данные и статистика по школам")
+    st.title(f"🏫 {SITE_TITLE} — Данные и статистика по школам")
     render_top_nav_buttons()
 
     if filtered_df.empty:
@@ -857,7 +883,7 @@ def page_schools_and_stats(filtered_df: pd.DataFrame, params: dict):
 
 
 def page_overall_stats(filtered_df: pd.DataFrame, params: dict):
-    st.title("Общая статистика")
+    st.title(f"📊 {SITE_TITLE} — Общая статистика")
     render_top_nav_buttons()
 
     if filtered_df.empty:
@@ -1071,6 +1097,12 @@ def page_overall_stats(filtered_df: pd.DataFrame, params: dict):
 
 init_auth_state()
 
+if not is_logged_in():
+    st.sidebar.title(SITE_TITLE)
+    render_auth_sidebar()
+    render_gate_home_page()
+    st.stop()
+
 if st.session_state.get("active_page") not in PAGES:
     st.session_state["active_page"] = "Данные и статистика по школам"
 
@@ -1092,7 +1124,7 @@ try:
         st.sidebar.warning(err)
 
     if raw_df.empty:
-        st.title("🏫 Учет оборудования школ")
+        st.title(f"🏫 {SITE_TITLE}")
         render_top_nav_buttons()
         st.warning(
             "Данные по школам еще не загружены. "
@@ -1105,6 +1137,6 @@ try:
         else:
             page_schools_and_stats(filtered, model_params)
 except Exception as exc:
-    st.title("🏫 Ошибка отображения")
+    st.title(f"🏫 {SITE_TITLE} — Ошибка отображения")
     render_top_nav_buttons()
     st.error(f"Произошла ошибка при формировании страницы: {exc}")
