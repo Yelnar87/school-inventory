@@ -1,4 +1,5 @@
 from datetime import datetime
+import hashlib
 import pandas as pd
 import plotly.express as px
 import streamlit as st
@@ -67,17 +68,167 @@ INTERACTIVE_KEYWORDS = ("интерактивн", "панел", "доск", "п�
 PAGES = ["Данные и статистика по школам", "Общая статистика"]
 
 DEFAULT_MODEL_PARAMS = {
-    "norm_comp": 5.0,       # v_c1 на 100 обучающихся (из статьи)
-    "norm_inter": 2.0,      # v_c2 на 100 обучающихся (из статьи)
-    "norm_other": 3.0,      # v_c3 на 100 обучающихся (из статьи)
-    "w_comp": 0.40,         # w_c1 (из статьи)
-    "w_inter": 0.30,        # w_c2 (из статьи)
-    "w_other": 0.30,        # w_c3 (из статьи)
-    "lambda_u": 0.40,       # вес износа u_s,c (из статьи)
-    "lambda_f": 0.30,       # вес вероятности отказа f_s,c (из статьи)
-    "lambda_t": 0.30,       # вес превышения срока службы t_s,c (из статьи)
+    "norm_comp": 5.0,       # v_c1 на 100 обучающихся
+    "norm_inter": 2.0,      # v_c2 на 100 обучающихся
+    "norm_other": 3.0,      # v_c3 на 100 обучающихся
+    "w_comp": 0.40,         # w_c1
+    "w_inter": 0.30,        # w_c2
+    "w_other": 0.30,        # w_c3
+    "lambda_u": 0.40,       # вес фактора износа u_s,c
+    "lambda_f": 0.30,       # вес вероятности отказа f_s,c
+    "lambda_t": 0.30,       # вес превышения срока службы t_s,c
     "service_life_years": 5,
 }
+
+PASSWORD_SALT = "school_inventory_auth_2026"
+
+
+def hash_password(password: str) -> str:
+    return hashlib.sha256(f"{PASSWORD_SALT}:{password}".encode("utf-8")).hexdigest()
+
+
+def init_auth_state():
+    if "users_db" not in st.session_state:
+        admin_pass = "admin123"
+        user_pass = "user123"
+        try:
+            if "auth" in st.secrets:
+                admin_pass = str(st.secrets["auth"].get("admin_password", admin_pass))
+                user_pass = str(st.secrets["auth"].get("user_password", user_pass))
+        except Exception:
+            pass
+
+        st.session_state["users_db"] = {
+            "admin": {
+                "full_name": "Администратор системы",
+                "role": "admin",
+                "password_hash": hash_password(admin_pass),
+            },
+            "user": {
+                "full_name": "Пользователь (просмотр)",
+                "role": "user",
+                "password_hash": hash_password(user_pass),
+            },
+        }
+
+    if "auth_user" not in st.session_state:
+        st.session_state["auth_user"] = None
+    if "auth_role" not in st.session_state:
+        st.session_state["auth_role"] = "guest"
+    if "last_registered_creds" not in st.session_state:
+        st.session_state["last_registered_creds"] = None
+
+
+def is_admin() -> bool:
+    return st.session_state.get("auth_role") == "admin" and bool(
+        st.session_state.get("auth_user")
+    )
+
+
+def is_logged_in() -> bool:
+    return bool(st.session_state.get("auth_user")) and st.session_state.get(
+        "auth_role"
+    ) in ("user", "admin")
+
+
+def render_auth_sidebar():
+    init_auth_state()
+    st.sidebar.divider()
+    st.sidebar.subheader("🔐 Учетная запись")
+
+    if is_logged_in():
+        login = st.session_state["auth_user"]
+        role = st.session_state["auth_role"]
+        user_info = st.session_state["users_db"].get(login, {})
+        role_label = "Администратор" if role == "admin" else "Пользователь"
+        st.sidebar.success(f"Вход выполнен: **{login}** ({role_label})")
+        if user_info.get("full_name"):
+            st.sidebar.caption(user_info["full_name"])
+        if role != "admin":
+            st.sidebar.info(
+                "Пользовательская панель: просмотр данных и индексов доступен, "
+                "изменение параметров модели закрыто."
+            )
+        if st.sidebar.button("Выйти", key="btn_logout", use_container_width=True):
+            st.session_state["auth_user"] = None
+            st.session_state["auth_role"] = "guest"
+            st.rerun()
+        return
+
+    tab_login, tab_register = st.sidebar.tabs(["Вход", "Регистрация"])
+
+    with tab_login:
+        with st.form("form_login", clear_on_submit=False):
+            login_input = st.text_input("Логин", key="login_input").strip()
+            pass_input = st.text_input(
+                "Пароль", type="password", key="pass_input"
+            )
+            submitted_login = st.form_submit_button("Войти", use_container_width=True)
+
+        if submitted_login:
+            users = st.session_state["users_db"]
+            rec = users.get(login_input)
+            if rec and rec["password_hash"] == hash_password(pass_input):
+                st.session_state["auth_user"] = login_input
+                st.session_state["auth_role"] = rec["role"]
+                st.rerun()
+            else:
+                st.error("Неверный логин или пароль.")
+
+        st.caption(
+            "Демо-доступ: `user` / `user123` (пользователь), `admin` / `admin123` (админ)."
+        )
+
+    with tab_register:
+        with st.form("form_register", clear_on_submit=True):
+            reg_name = st.text_input("ФИО / организация", key="reg_name").strip()
+            reg_login = st.text_input(
+                "Придумайте логин (без пробелов)", key="reg_login"
+            ).strip()
+            reg_pass = st.text_input(
+                "Придумайте пароль (от 4 символов)",
+                type="password",
+                key="reg_pass",
+            )
+            reg_pass2 = st.text_input(
+                "Повторите пароль", type="password", key="reg_pass2"
+            )
+            submitted_reg = st.form_submit_button(
+                "Зарегистрироваться", use_container_width=True
+            )
+
+        if submitted_reg:
+            users = st.session_state["users_db"]
+            if not reg_login:
+                st.error("Укажите логин.")
+            elif " " in reg_login:
+                st.error("Логин не должен содержать пробелов.")
+            elif reg_login in users:
+                st.error("Такой логин уже занят. Выберите другой.")
+            elif len(reg_pass) < 4:
+                st.error("Пароль должен содержать не менее 4 символов.")
+            elif reg_pass != reg_pass2:
+                st.error("Пароли не совпадают.")
+            else:
+                users[reg_login] = {
+                    "full_name": reg_name or f"Пользователь {reg_login}",
+                    "role": "user",
+                    "password_hash": hash_password(reg_pass),
+                }
+                st.session_state["auth_user"] = reg_login
+                st.session_state["auth_role"] = "user"
+                st.session_state["last_registered_creds"] = {
+                    "login": reg_login,
+                    "password": reg_pass,
+                    "role": "Пользователь",
+                }
+                st.rerun()
+
+    if st.session_state.get("last_registered_creds"):
+        creds = st.session_state["last_registered_creds"]
+        st.info(
+            f"Регистрация завершена. Логин: `{creds['login']}`, пароль: `{creds['password']}` ({creds['role']})."
+        )
 
 
 def is_computer_equipment(category: str) -> bool:
@@ -162,14 +313,6 @@ def calc_group_metrics(sub_df: pd.DataFrame, contingent: int) -> dict:
 
 
 def calc_model_indices(sub_df: pd.DataFrame, contingent: int, params: dict) -> dict:
-    """
-    Расчет индексов по модели статьи (формулы 1-5):
-    - R_{s,c} = v_c * N_s / 100
-    - K_{s,c} = min(A_{s,c} / R_{s,c}, 1)
-    - rho_{s,c} = lambda_u * u_{s,c} + lambda_f * f_{s,c} + lambda_t * t_{s,c}
-    - K_tilde_{s,c} = K_{s,c} * (1 - rho_{s,c})
-    - I_s = sum(w_c * K_tilde_{s,c})
-    """
     current_year = datetime.now().year
     service_life = max(1, int(params.get("service_life_years", 5)))
 
@@ -228,10 +371,7 @@ def calc_model_indices(sub_df: pd.DataFrame, contingent: int, params: dict) -> d
             g_years = years_series.loc[g_df.index]
             n_items = float(len(g_df))
 
-            # Доля неисправного / требующего ремонта / списанного оборудования
-            non_healthy = float(
-                (~g_status.str.contains("исправ", na=False)).sum()
-            )
+            non_healthy = float((~g_status.str.contains("исправ", na=False)).sum())
             repair_or_writeoff = float(
                 g_status.str.contains("рем|спис|неисправ|авар", na=False).sum()
             )
@@ -392,6 +532,132 @@ def get_model_params() -> dict:
     return st.session_state["model_params"]
 
 
+def render_admin_model_panel(params: dict) -> dict:
+    with st.expander(
+        "🛠️ Панель администратора: Параметры модели оценки обеспеченности (нормативы и веса рисков)",
+        expanded=False,
+    ):
+        st.caption(
+            "Регулировка доступна только администратору. В обычном пользовательском режиме блок недоступен."
+        )
+        p1, p2, p3 = st.columns(3)
+        with p1:
+            norm_comp = st.number_input(
+                "Норматив ПК/ноут./планшетов на 100 уч. (v_c1)",
+                min_value=0.0,
+                max_value=200.0,
+                value=float(params["norm_comp"]),
+                step=0.5,
+                key="admin_norm_comp",
+            )
+            norm_inter = st.number_input(
+                "Норматив интерактива на 100 уч. (v_c2)",
+                min_value=0.0,
+                max_value=200.0,
+                value=float(params["norm_inter"]),
+                step=0.5,
+                key="admin_norm_inter",
+            )
+            norm_other = st.number_input(
+                "Норматив прочего оборудования на 100 уч. (v_c3)",
+                min_value=0.0,
+                max_value=200.0,
+                value=float(params["norm_other"]),
+                step=0.5,
+                key="admin_norm_other",
+            )
+        with p2:
+            w_comp = st.number_input(
+                "Вес группы ПК/ноут./планшет (w_c1)",
+                min_value=0.0,
+                max_value=1.0,
+                value=float(params["w_comp"]),
+                step=0.05,
+                key="admin_w_comp",
+            )
+            w_inter = st.number_input(
+                "Вес группы интерактива (w_c2)",
+                min_value=0.0,
+                max_value=1.0,
+                value=float(params["w_inter"]),
+                step=0.05,
+                key="admin_w_inter",
+            )
+            w_other = st.number_input(
+                "Вес прочего оборудования (w_c3)",
+                min_value=0.0,
+                max_value=1.0,
+                value=float(params["w_other"]),
+                step=0.05,
+                key="admin_w_other",
+            )
+        with p3:
+            lambda_u = st.number_input(
+                "Вес фактора износа (λ_u)",
+                min_value=0.0,
+                max_value=1.0,
+                value=float(params["lambda_u"]),
+                step=0.05,
+                key="admin_lambda_u",
+            )
+            lambda_f = st.number_input(
+                "Вес вероятности отказа (λ_f)",
+                min_value=0.0,
+                max_value=1.0,
+                value=float(params["lambda_f"]),
+                step=0.05,
+                key="admin_lambda_f",
+            )
+            lambda_t = st.number_input(
+                "Вес превышения срока службы (λ_t)",
+                min_value=0.0,
+                max_value=1.0,
+                value=float(params["lambda_t"]),
+                step=0.05,
+                key="admin_lambda_t",
+            )
+            service_life = st.number_input(
+                "Нормативный срок службы (лет)",
+                min_value=1,
+                max_value=30,
+                value=int(params["service_life_years"]),
+                step=1,
+                key="admin_service_life",
+            )
+
+        updated = {
+            "norm_comp": norm_comp,
+            "norm_inter": norm_inter,
+            "norm_other": norm_other,
+            "w_comp": w_comp,
+            "w_inter": w_inter,
+            "w_other": w_other,
+            "lambda_u": lambda_u,
+            "lambda_f": lambda_f,
+            "lambda_t": lambda_t,
+            "service_life_years": int(service_life),
+        }
+        st.session_state["model_params"] = updated
+
+        if st.button("Сбросить параметры по умолчанию", key="admin_reset_params"):
+            st.session_state["model_params"] = dict(DEFAULT_MODEL_PARAMS)
+            st.rerun()
+
+        users_rows = [
+            {
+                "Логин": u_login,
+                "ФИО / организация": u_data.get("full_name", "—"),
+                "Роль": "Администратор" if u_data.get("role") == "admin" else "Пользователь",
+            }
+            for u_login, u_data in st.session_state.get("users_db", {}).items()
+        ]
+        if users_rows:
+            st.markdown("**Зарегистрированные учетные записи**")
+            st.dataframe(pd.DataFrame(users_rows), use_container_width=True, hide_index=True)
+
+        return updated
+
+
 def build_schools_summary_df(filtered_df: pd.DataFrame, params: dict) -> pd.DataFrame:
     grouped_schools = list(
         filtered_df.groupby(["school_id", "school_name"], sort=False, dropna=False)
@@ -429,10 +695,6 @@ def build_schools_summary_df(filtered_df: pd.DataFrame, params: dict) -> pd.Data
 
 
 def build_municipal_indices_df(filtered_df: pd.DataFrame, params: dict) -> tuple[pd.DataFrame, float]:
-    """
-    Расчет муниципальных индексов I_m, весов beta_m, вклада beta_m * I_m
-    и регионального индекса I_r (формулы 8-15 статьи).
-    """
     grouped_schools = list(
         filtered_df.groupby(["school_id", "school_name"], sort=False, dropna=False)
     )
@@ -614,95 +876,8 @@ def page_overall_stats(filtered_df: pd.DataFrame, params: dict):
         st.warning("Нет данных по выбранным фильтрам.")
         return
 
-    with st.expander("Параметры модели оценки обеспеченности (нормативы и веса рисков)"):
-        p1, p2, p3 = st.columns(3)
-        with p1:
-            norm_comp = st.number_input(
-                "Норматив ПК/ноут./планшетов на 100 уч. (v_c1)",
-                min_value=0.0,
-                max_value=200.0,
-                value=float(params["norm_comp"]),
-                step=0.5,
-            )
-            norm_inter = st.number_input(
-                "Норматив интерактива на 100 уч. (v_c2)",
-                min_value=0.0,
-                max_value=200.0,
-                value=float(params["norm_inter"]),
-                step=0.5,
-            )
-            norm_other = st.number_input(
-                "Норматив прочего оборудования на 100 уч. (v_c3)",
-                min_value=0.0,
-                max_value=200.0,
-                value=float(params["norm_other"]),
-                step=0.5,
-            )
-        with p2:
-            w_comp = st.number_input(
-                "Вес группы ПК/ноут./планшет (w_c1)",
-                min_value=0.0,
-                max_value=1.0,
-                value=float(params["w_comp"]),
-                step=0.05,
-            )
-            w_inter = st.number_input(
-                "Вес группы интерактива (w_c2)",
-                min_value=0.0,
-                max_value=1.0,
-                value=float(params["w_inter"]),
-                step=0.05,
-            )
-            w_other = st.number_input(
-                "Вес прочего оборудования (w_c3)",
-                min_value=0.0,
-                max_value=1.0,
-                value=float(params["w_other"]),
-                step=0.05,
-            )
-        with p3:
-            lambda_u = st.number_input(
-                "Вес фактора износа (λ_u)",
-                min_value=0.0,
-                max_value=1.0,
-                value=float(params["lambda_u"]),
-                step=0.05,
-            )
-            lambda_f = st.number_input(
-                "Вес вероятности отказа (λ_f)",
-                min_value=0.0,
-                max_value=1.0,
-                value=float(params["lambda_f"]),
-                step=0.05,
-            )
-            lambda_t = st.number_input(
-                "Вес превышения срока службы (λ_t)",
-                min_value=0.0,
-                max_value=1.0,
-                value=float(params["lambda_t"]),
-                step=0.05,
-            )
-            service_life = st.number_input(
-                "Нормативный срок службы (лет)",
-                min_value=1,
-                max_value=30,
-                value=int(params["service_life_years"]),
-                step=1,
-            )
-
-        params = {
-            "norm_comp": norm_comp,
-            "norm_inter": norm_inter,
-            "norm_other": norm_other,
-            "w_comp": w_comp,
-            "w_inter": w_inter,
-            "w_other": w_other,
-            "lambda_u": lambda_u,
-            "lambda_f": lambda_f,
-            "lambda_t": lambda_t,
-            "service_life_years": int(service_life),
-        }
-        st.session_state["model_params"] = params
+    if is_admin():
+        params = render_admin_model_panel(params)
 
     grouped_schools = list(
         filtered_df.groupby(["school_id", "school_name"], sort=False, dropna=False)
@@ -771,7 +946,6 @@ def page_overall_stats(filtered_df: pd.DataFrame, params: dict):
 
     st.divider()
 
-    # Графики по школам
     col_s1, col_s2 = st.columns(2)
     with col_s1:
         st.subheader("Компьютерное и интерактивное оборудование по школам")
@@ -803,7 +977,7 @@ def page_overall_stats(filtered_df: pd.DataFrame, params: dict):
         st.plotly_chart(fig_groups, use_container_width=True)
 
     with col_s2:
-        st.subheader("Индекс обеспеченности I_s и коэф. исправности по школам")
+        st.subheader("Индекс обеспеченности I_s по школам")
         if not summary_df.empty:
             fig_isp = px.bar(
                 summary_df,
@@ -815,7 +989,6 @@ def page_overall_stats(filtered_df: pd.DataFrame, params: dict):
 
     st.divider()
 
-    # Закуп оборудования по годам
     st.subheader("Закуп оборудования по годам")
     year_df = filtered_df.copy()
     year_df["Год закупки"] = year_df["year_of_purchase"].astype(str).apply(extract_year_label)
@@ -840,7 +1013,6 @@ def page_overall_stats(filtered_df: pd.DataFrame, params: dict):
         fig_years.update_xaxes(type="category")
         st.plotly_chart(fig_years, use_container_width=True)
 
-    # Статусы и категории
     col_g1, col_g2 = st.columns(2)
     with col_g1:
         st.subheader("Распределение по техническому статусу")
@@ -909,6 +1081,8 @@ def page_overall_stats(filtered_df: pd.DataFrame, params: dict):
     )
 
 
+init_auth_state()
+
 if st.session_state.get("active_page") not in PAGES:
     st.session_state["active_page"] = "Данные и статистика по школам"
 
@@ -919,6 +1093,8 @@ selected_page = st.sidebar.radio(
     index=PAGES.index(st.session_state["active_page"]),
 )
 st.session_state["active_page"] = selected_page
+
+render_auth_sidebar()
 
 try:
     raw_df, load_errors = load_five_schools(SCHOOL_CSV_URLS)
