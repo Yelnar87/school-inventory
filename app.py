@@ -5,7 +5,7 @@ import plotly.express as px
 import streamlit as st
 
 st.set_page_config(
-    page_title="Учет оборудования 5 школ",
+    page_title="Учет оборудования школ",
     page_icon="🏫",
     layout="wide",
 )
@@ -229,7 +229,6 @@ def render_auth_sidebar():
         st.info(
             f"Регистрация завершена. Логин: `{creds['login']}`, пароль: `{creds['password']}` ({creds['role']})."
         )
-
 
 def is_computer_equipment(category: str) -> bool:
     val = str(category).strip().lower()
