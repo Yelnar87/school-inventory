@@ -667,8 +667,7 @@ def render_auth_sidebar():
             st.sidebar.caption(user_info["full_name"])
         if role != "admin":
             st.sidebar.info(
-                "Пользовательский режим: просмотр данных и индексов открыт, "
-                "изменение параметров модели недоступно."
+                "Пользовательский режим"
             )
         if st.sidebar.button("Выйти из аккаунта", key="btn_logout", use_container_width=True):
             st.session_state["auth_user"] = None
