@@ -89,27 +89,21 @@ def hash_password(password: str) -> str:
 
 def init_auth_state():
     if "users_db" not in st.session_state:
-        admin_pass = "admin123"
-        user_pass = "user123"
+        users = {}
         try:
             if "auth" in st.secrets:
-                admin_pass = str(st.secrets["auth"].get("admin_password", admin_pass))
-                user_pass = str(st.secrets["auth"].get("user_password", user_pass))
+                admin_login = str(st.secrets["auth"].get("admin_login", "")).strip()
+                admin_pass = str(st.secrets["auth"].get("admin_password", ""))
+                if admin_login and admin_pass:
+                    users[admin_login] = {
+                        "full_name": "Администратор системы",
+                        "role": "admin",
+                        "password_hash": hash_password(admin_pass),
+                    }
         except Exception:
             pass
 
-        st.session_state["users_db"] = {
-            "admin": {
-                "full_name": "Администратор системы",
-                "role": "admin",
-                "password_hash": hash_password(admin_pass),
-            },
-            "user": {
-                "full_name": "Пользователь (просмотр)",
-                "role": "user",
-                "password_hash": hash_password(user_pass),
-            },
-        }
+        st.session_state["users_db"] = users
 
     if "auth_user" not in st.session_state:
         st.session_state["auth_user"] = None
@@ -117,7 +111,6 @@ def init_auth_state():
         st.session_state["auth_role"] = "guest"
     if "last_registered_creds" not in st.session_state:
         st.session_state["last_registered_creds"] = None
-
 
 def is_admin() -> bool:
     return st.session_state.get("auth_role") == "admin" and bool(
