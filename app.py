@@ -1353,7 +1353,7 @@ def page_overall_stats(filtered_df: pd.DataFrame, params: dict):
     render_page_hero(
         "bi-bar-chart-line",
         f"{SITE_TITLE} — Общая статистика",
-        "Сводные показатели, территориальные индексы I_m и I_r, динамика закупок и общий реестр",
+        "Сводные показатели, территориальные индексы, динамика закупок и общий реестр",
         "Региональный срез",
     )
     render_top_nav_buttons()
